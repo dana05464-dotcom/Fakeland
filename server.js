@@ -640,10 +640,11 @@ app.get('/api/user/:id', async (req, res) => {
     }
 });
 
-// ===== USER UPDATE (пароль НЕ ОБЯЗАТЕЛЕН) =====
+// ===== USER UPDATE (для админа - можно менять любого пользователя) =====
 app.put('/api/user/:id', async (req, res) => {
     const id = req.params.id;
     const { username, full_name, bio, password } = req.body;
+    const isAdmin = req.headers['x-admin'] === 'true';
     
     try {
         // Проверяем, существует ли пользователь с таким username (кроме текущего)
@@ -667,7 +668,12 @@ app.put('/api/user/:id', async (req, res) => {
             paramIndex++;
         }
         
-        query += ` WHERE id = $${paramIndex} AND is_admin = 0`;
+        // Если это админ - можно менять любого пользователя, включая админа
+        if (isAdmin) {
+            query += ` WHERE id = $${paramIndex}`;
+        } else {
+            query += ` WHERE id = $${paramIndex} AND is_admin = 0`;
+        }
         params.push(id);
         
         await pool.query(query, params);
@@ -689,7 +695,7 @@ app.delete('/api/user/:id', async (req, res) => {
     }
 });
 
-// ===== MESSAGES (с удалением) =====
+// ===== MESSAGES =====
 app.post('/api/messages', async (req, res) => {
     const { sender_id, receiver_id, message } = req.body;
     if (!message) return res.status(400).json({ error: 'Сообщение не может быть пустым' });

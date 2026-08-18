@@ -299,18 +299,21 @@ const API = {
         }
     },
 
-    async updateUser(id, data) {
-        try {
-            const res = await fetch(`${API_URL}/user/${id}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(data)
-            });
-            return await res.json();
-        } catch (error) {
-            return { error: 'Network error' };
-        }
-    },
+async updateUser(id, data) {
+    try {
+        const res = await fetch(`${API_URL}/user/${id}`, {
+            method: 'PUT',
+            headers: { 
+                'Content-Type': 'application/json',
+                'x-admin': currentUser && currentUser.is_admin ? 'true' : 'false'
+            },
+            body: JSON.stringify(data)
+        });
+        return await res.json();
+    } catch (error) {
+        return { error: 'Network error' };
+    }
+},
 
     async deleteAllPosts(admin_id) {
         try {
@@ -1620,6 +1623,7 @@ async function renderAdmin() {
     `;
     applyTheme();
 
+    // Заполняем таблицу пользователей
     const usersTable = document.getElementById('usersTable');
     users.forEach(user => {
         let userPhoto = '';
@@ -1639,13 +1643,14 @@ async function renderAdmin() {
             <td>
                 ${!user.is_admin ? `
                     <button class="admin-btn delete" onclick="deleteUser(${user.id})">🗑️ Удалить</button>
-                    <button class="admin-btn edit" onclick="openEditModal(${user.id}, '${user.username}', '${user.full_name}')">✏️ Ред.</button>
+                    <button class="admin-btn edit" onclick="openEditUserModal(${user.id}, '${user.username}', '${user.full_name}', '${user.bio || ''}')">✏️ Ред.</button>
                 ` : '🔒 Админ'}
             </td>
         `;
         usersTable.appendChild(row);
     });
 
+    // Заполняем посты
     const postsContainer = document.getElementById('adminPosts');
     if (posts.length === 0) {
         postsContainer.innerHTML = '<p style="color:#8e8e8e;text-align:center;padding:30px;">📭 Нет постов</p>';
@@ -1679,6 +1684,7 @@ async function renderAdmin() {
         });
     }
 
+    // Заполняем комментарии
     const commentsTable = document.getElementById('commentsTable');
     if (comments.length === 0) {
         commentsTable.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#8e8e8e;padding:30px;">💬 Нет комментариев</td></tr>';
@@ -1699,6 +1705,90 @@ async function renderAdmin() {
         });
     }
 }
+
+// ==================== РЕДАКТИРОВАНИЕ ПОЛЬЗОВАТЕЛЯ АДМИНОМ ====================
+window.openEditUserModal = function(userId, username, fullName, bio) {
+    const modal = document.getElementById('editUserModal');
+    if (!modal) {
+        const modalHtml = `
+            <div id="editUserModal" class="modal">
+                <div class="modal-content" style="background:${isDarkMode ? '#1a1a1a' : 'white'}; color:${isDarkMode ? 'white' : '#262626'}; border-radius:16px; padding:30px; max-width:450px; margin:10% auto; box-shadow:0 24px 64px rgba(0,0,0,0.2);">
+                    <span class="close" onclick="closeEditUserModal()" style="color:${isDarkMode ? 'white' : '#8e8e8e'}; font-size:28px; cursor:pointer; float:right; background:none; border:none; padding:0 4px;">&times;</span>
+                    <h3 style="margin-bottom:20px; color:${isDarkMode ? 'white' : '#262626'};">✏️ Редактировать пользователя</h3>
+                    <form id="editUserForm">
+                        <input type="hidden" id="editUserId">
+                        <input type="text" id="editUsername" placeholder="Имя пользователя" required style="width:100%; padding:12px 16px; border:2px solid ${isDarkMode ? '#444' : '#e9ecef'}; border-radius:10px; font-size:14px; background:${isDarkMode ? '#2d2d2d' : '#f8f9fa'}; color:${isDarkMode ? 'white' : '#262626'}; margin-bottom:12px; box-sizing:border-box;">
+                        <input type="text" id="editFullName" placeholder="Полное имя" required style="width:100%; padding:12px 16px; border:2px solid ${isDarkMode ? '#444' : '#e9ecef'}; border-radius:10px; font-size:14px; background:${isDarkMode ? '#2d2d2d' : '#f8f9fa'}; color:${isDarkMode ? 'white' : '#262626'}; margin-bottom:12px; box-sizing:border-box;">
+                        <input type="password" id="editPassword" placeholder="Новый пароль (оставьте пустым, чтобы не менять)" style="width:100%; padding:12px 16px; border:2px solid ${isDarkMode ? '#444' : '#e9ecef'}; border-radius:10px; font-size:14px; background:${isDarkMode ? '#2d2d2d' : '#f8f9fa'}; color:${isDarkMode ? 'white' : '#262626'}; margin-bottom:12px; box-sizing:border-box;">
+                        <textarea id="editBio" placeholder="О себе..." rows="3" style="width:100%; padding:12px 16px; border:2px solid ${isDarkMode ? '#444' : '#e9ecef'}; border-radius:10px; font-size:14px; background:${isDarkMode ? '#2d2d2d' : '#f8f9fa'}; color:${isDarkMode ? 'white' : '#262626'}; margin-bottom:12px; box-sizing:border-box; resize:vertical; font-family:inherit;">${bio || ''}</textarea>
+                        <div style="font-size:12px; color:#8e8e8e; text-align:center; margin-bottom:12px;">
+                            ⚠️ Пароль меняется только если вы его заполнили
+                        </div>
+                        <button type="submit" style="width:100%; padding:14px; background:#0095f6; color:white; border:none; border-radius:10px; font-size:16px; font-weight:600; cursor:pointer; transition:all 0.3s;">💾 Сохранить изменения</button>
+                    </form>
+                </div>
+            </div>
+        `;
+        document.body.insertAdjacentHTML('beforeend', modalHtml);
+
+        document.getElementById('editUserForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const id = document.getElementById('editUserId').value;
+            const username = document.getElementById('editUsername').value.trim();
+            const full_name = document.getElementById('editFullName').value.trim();
+            const bio = document.getElementById('editBio').value.trim();
+            const password = document.getElementById('editPassword').value.trim();
+            
+            if (!username) {
+                alert('Имя пользователя не может быть пустым!');
+                return;
+            }
+            if (!full_name) {
+                alert('Полное имя не может быть пустым!');
+                return;
+            }
+
+            const data = {
+                username: username,
+                full_name: full_name,
+                bio: bio
+            };
+            
+            if (password && password.length > 0) {
+                if (password.length < 4) {
+                    alert('Пароль должен содержать минимум 4 символа!');
+                    return;
+                }
+                data.password = password;
+            }
+
+            const result = await API.updateUser(id, data);
+
+            if (result.success) {
+                closeEditUserModal();
+                renderAdmin();
+                alert('✅ Пользователь обновлён!');
+            } else {
+                alert('Ошибка при обновлении пользователя: ' + (result.error || 'Неизвестная ошибка'));
+            }
+        });
+    }
+
+    document.getElementById('editUserId').value = userId;
+    document.getElementById('editUsername').value = username;
+    document.getElementById('editFullName').value = fullName;
+    document.getElementById('editBio').value = bio || '';
+    document.getElementById('editPassword').value = '';
+    document.getElementById('editUserModal').style.display = 'block';
+};
+
+window.closeEditUserModal = function() {
+    const modal = document.getElementById('editUserModal');
+    if (modal) {
+        modal.style.display = 'none';
+    }
+};
 
 // ==================== АДМИН ФУНКЦИИ ====================
 window.deleteUser = async function(id) {
