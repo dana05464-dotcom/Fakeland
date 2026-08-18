@@ -301,16 +301,21 @@ const API = {
 
 async updateUser(id, data) {
     try {
+        const headers = { 'Content-Type': 'application/json' };
+        if (currentUser && currentUser.is_admin) {
+            headers['x-admin'] = 'true';
+        }
+        
         const res = await fetch(`${API_URL}/user/${id}`, {
             method: 'PUT',
-            headers: { 
-                'Content-Type': 'application/json',
-                'x-admin': currentUser && currentUser.is_admin ? 'true' : 'false'
-            },
+            headers: headers,
             body: JSON.stringify(data)
         });
-        return await res.json();
+        const result = await res.json();
+        console.log('📥 updateUser ответ:', result);
+        return result;
     } catch (error) {
+        console.error('❌ Ошибка updateUser:', error);
         return { error: 'Network error' };
     }
 },
@@ -748,8 +753,10 @@ window.changeProfilePhoto = function() {
     input.click();
 };
 
-// ==================== РЕДАКТИРОВАНИЕ ПРОФИЛЯ (без обязательного пароля) ====================
+// ==================== РЕДАКТИРОВАНИЕ ПРОФИЛЯ ====================
 window.openEditProfileModal = function() {
+    console.log('📝 Открытие редактирования профиля');
+    
     const modal = document.getElementById('editProfileModal');
     if (!modal) {
         const modalHtml = `
@@ -780,7 +787,8 @@ window.openEditProfileModal = function() {
             const bio = document.getElementById('editBio').value.trim();
             const password = document.getElementById('editPassword').value.trim();
             
-            // Проверка на пустые поля
+            console.log('📤 Отправка данных:', { username, full_name, bio, password: password ? '****' : 'не меняется' });
+            
             if (!username) {
                 alert('Имя пользователя не может быть пустым!');
                 return;
@@ -796,7 +804,6 @@ window.openEditProfileModal = function() {
                 bio: bio
             };
             
-            // Добавляем пароль только если он был введён
             if (password && password.length > 0) {
                 if (password.length < 4) {
                     alert('Пароль должен содержать минимум 4 символа!');
@@ -805,35 +812,43 @@ window.openEditProfileModal = function() {
                 data.password = password;
             }
 
-            const result = await API.updateUser(currentUser.id, data);
+            try {
+                const result = await API.updateUser(currentUser.id, data);
+                console.log('📥 Ответ сервера:', result);
 
-            if (result.success) {
-                // Обновляем данные текущего пользователя
-                currentUser.username = username;
-                currentUser.full_name = full_name;
-                currentUser.bio = bio;
-                localStorage.setItem('instagram_user', JSON.stringify(currentUser));
-                
-                closeEditProfileModal();
-                
-                // Обновляем страницу профиля
-                renderProfile(currentUser.id);
-                
-                // Показываем сообщение об успехе
-                const successMsg = password ? '✅ Профиль и пароль обновлены!' : '✅ Профиль обновлён!';
-                alert(successMsg);
-            } else {
-                alert('Ошибка при обновлении профиля: ' + (result.error || 'Неизвестная ошибка'));
+                if (result.success) {
+                    currentUser.username = username;
+                    currentUser.full_name = full_name;
+                    currentUser.bio = bio;
+                    localStorage.setItem('instagram_user', JSON.stringify(currentUser));
+                    
+                    closeEditProfileModal();
+                    renderProfile(currentUser.id);
+                    
+                    const successMsg = password ? '✅ Профиль и пароль обновлены!' : '✅ Профиль обновлён!';
+                    alert(successMsg);
+                } else {
+                    alert('Ошибка при обновлении профиля: ' + (result.error || 'Неизвестная ошибка'));
+                }
+            } catch (error) {
+                console.error('❌ Ошибка:', error);
+                alert('Ошибка при отправке запроса');
             }
         });
     }
 
-    // Заполняем поля текущими значениями
     document.getElementById('editUsername').value = currentUser.username || '';
     document.getElementById('editFullName').value = currentUser.full_name || '';
     document.getElementById('editBio').value = currentUser.bio || '';
     document.getElementById('editPassword').value = '';
     document.getElementById('editProfileModal').style.display = 'block';
+};
+
+window.closeEditProfileModal = function() {
+    const modal = document.getElementById('editProfileModal');
+    if (modal) {
+        modal.style.display = 'none';
+    }
 };
 
 // ==================== РЕДАКТИРОВАНИЕ/УДАЛЕНИЕ ПОСТА ====================

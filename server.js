@@ -56,7 +56,6 @@ const upload = multer({
 async function initDatabase() {
     const client = await pool.connect();
     try {
-        // Users
         await client.query(`
             CREATE TABLE IF NOT EXISTS users (
                 id SERIAL PRIMARY KEY,
@@ -70,7 +69,6 @@ async function initDatabase() {
             )
         `);
 
-        // Posts
         await client.query(`
             CREATE TABLE IF NOT EXISTS posts (
                 id SERIAL PRIMARY KEY,
@@ -82,7 +80,6 @@ async function initDatabase() {
             )
         `);
 
-        // Likes
         await client.query(`
             CREATE TABLE IF NOT EXISTS likes (
                 id SERIAL PRIMARY KEY,
@@ -95,7 +92,6 @@ async function initDatabase() {
             )
         `);
 
-        // Comments
         await client.query(`
             CREATE TABLE IF NOT EXISTS comments (
                 id SERIAL PRIMARY KEY,
@@ -108,7 +104,6 @@ async function initDatabase() {
             )
         `);
 
-        // Followers
         await client.query(`
             CREATE TABLE IF NOT EXISTS followers (
                 id SERIAL PRIMARY KEY,
@@ -121,7 +116,6 @@ async function initDatabase() {
             )
         `);
 
-        // Messages
         await client.query(`
             CREATE TABLE IF NOT EXISTS messages (
                 id SERIAL PRIMARY KEY,
@@ -135,7 +129,6 @@ async function initDatabase() {
             )
         `);
 
-        // Notifications
         await client.query(`
             CREATE TABLE IF NOT EXISTS notifications (
                 id SERIAL PRIMARY KEY,
@@ -152,7 +145,6 @@ async function initDatabase() {
             )
         `);
 
-        // Create admin
         const adminCheck = await client.query("SELECT * FROM users WHERE username = 'admin'");
         if (adminCheck.rows.length === 0) {
             const hashedPassword = bcrypt.hashSync('admin123', 10);
@@ -640,14 +632,15 @@ app.get('/api/user/:id', async (req, res) => {
     }
 });
 
-// ===== USER UPDATE (для админа - можно менять любого пользователя) =====
+// ===== USER UPDATE =====
 app.put('/api/user/:id', async (req, res) => {
     const id = req.params.id;
     const { username, full_name, bio, password } = req.body;
     const isAdmin = req.headers['x-admin'] === 'true';
     
     try {
-        // Проверяем, существует ли пользователь с таким username (кроме текущего)
+        console.log('📝 Обновление пользователя:', { id, username, full_name, bio, password: password ? '****' : 'не меняется', isAdmin });
+        
         if (username) {
             const checkUser = await pool.query(
                 "SELECT id FROM users WHERE username = $1 AND id != $2",
@@ -668,7 +661,6 @@ app.put('/api/user/:id', async (req, res) => {
             paramIndex++;
         }
         
-        // Если это админ - можно менять любого пользователя, включая админа
         if (isAdmin) {
             query += ` WHERE id = $${paramIndex}`;
         } else {
@@ -677,6 +669,7 @@ app.put('/api/user/:id', async (req, res) => {
         params.push(id);
         
         await pool.query(query, params);
+        console.log('✅ Пользователь обновлен');
         res.json({ success: true, message: 'Пользователь обновлен' });
     } catch (err) {
         console.error('❌ Ошибка обновления пользователя:', err);
