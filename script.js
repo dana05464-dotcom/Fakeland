@@ -358,6 +358,19 @@ const API = {
         } catch (error) {
             return { is_following: false };
         }
+    },
+
+    // ===== ДОБАВЬТЕ ЭТОТ МЕТОД =====
+    async deleteMessage(id) {
+        try {
+            const res = await fetch(`${API_URL}/message/${id}`, { 
+                method: 'DELETE' 
+            });
+            return await res.json();
+        } catch (error) {
+            console.error('❌ Ошибка удаления сообщения:', error);
+            return { error: 'Network error' };
+        }
     }
 };
 
@@ -1357,7 +1370,7 @@ async function renderNotifications() {
     applyTheme();
 }
 
-// ==================== СООБЩЕНИЯ ====================
+// ==================== СООБЩЕНИЯ (с удалением) ====================
 async function renderMessages() {
     if (!currentUser) {
         renderAuth();
@@ -1481,17 +1494,22 @@ async function renderMessages() {
         container.innerHTML = messages.map(msg => {
             const isOwnMessage = msg.sender_id === currentUser.id;
             const senderName = isOwnMessage ? currentUserInfo.username : otherUser.username;
+            const messageId = msg.id;
 
             return `
-                <div style="display:flex; flex-direction:column; align-items:${isOwnMessage ? 'flex-end' : 'flex-start'}; margin-bottom:12px; width:100%;">
-                    <div style="font-size:11px; color:#8e8e8e; margin-bottom:2px; padding:0 10px;">
+                <div style="display:flex; flex-direction:column; align-items:${isOwnMessage ? 'flex-end' : 'flex-start'}; margin-bottom:12px; width:100%; position:relative;">
+                    <div style="font-size:11px; color:#8e8e8e; margin-bottom:2px; padding:0 10px; display:flex; align-items:center; gap:8px;">
                         ${isOwnMessage ? 'Вы' : senderName}
+                        ${isOwnMessage ? `
+                            <button onclick="deleteMessage(${messageId})" style="background:none; border:none; color:#ed4956; cursor:pointer; font-size:14px; padding:0 4px;" title="Удалить сообщение">🗑️</button>
+                        ` : ''}
                     </div>
                     <div style="max-width:75%;padding:10px 15px;border-radius:18px;
                                 background:${isOwnMessage ? '#0095f6' : (isDarkMode ? '#3d3d3d' : '#efefef')};
                                 color:${isOwnMessage ? 'white' : (isDarkMode ? 'white' : '#262626')};
                                 word-wrap:break-word;
-                                border-bottom-${isOwnMessage ? 'right' : 'left'}-radius:4px;">
+                                border-bottom-${isOwnMessage ? 'right' : 'left'}-radius:4px;
+                                position:relative;">
                         ${msg.message}
                         <div style="font-size:10px;color:${isOwnMessage ? 'rgba(255,255,255,0.7)' : '#8e8e8e'};margin-top:4px;text-align:${isOwnMessage ? 'right' : 'left'};">
                             ${msg.formatted_date || 'Только что'}
@@ -1504,6 +1522,24 @@ async function renderMessages() {
         const messagesContainer = document.getElementById('messagesContainer');
         if (messagesContainer) {
             messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+    };
+
+    // Функция удаления сообщения
+    window.deleteMessage = async function(messageId) {
+        if (confirm('Удалить это сообщение?')) {
+            const result = await API.deleteMessage(messageId);
+            if (result.success) {
+                // Обновляем чат
+                const currentChatId = document.querySelector('.chat-user-id')?.dataset?.userId;
+                if (currentChatId) {
+                    await loadMessages(currentChatId);
+                } else {
+                    renderMessages();
+                }
+            } else {
+                alert('Ошибка при удалении сообщения');
+            }
         }
     };
 }

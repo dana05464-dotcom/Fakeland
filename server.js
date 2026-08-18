@@ -640,7 +640,7 @@ app.get('/api/user/:id', async (req, res) => {
     }
 });
 
-// ===== USER UPDATE (ИСПРАВЛЕННЫЙ - пароль НЕ ОБЯЗАТЕЛЕН) =====
+// ===== USER UPDATE (пароль НЕ ОБЯЗАТЕЛЕН) =====
 app.put('/api/user/:id', async (req, res) => {
     const id = req.params.id;
     const { username, full_name, bio, password } = req.body;
@@ -657,12 +657,10 @@ app.put('/api/user/:id', async (req, res) => {
             }
         }
         
-        // Строим запрос динамически
         let query = "UPDATE users SET username = $1, full_name = $2, bio = $3";
         let params = [username, full_name, bio || ''];
         let paramIndex = 4;
         
-        // Если пароль передан и не пустой - обновляем его
         if (password && password.trim() !== '') {
             query += `, password = $${paramIndex}`;
             params.push(bcrypt.hashSync(password, 10));
@@ -687,6 +685,92 @@ app.delete('/api/user/:id', async (req, res) => {
         res.json({ success: true, message: 'Пользователь удален' });
     } catch (err) {
         console.error('❌ Ошибка удаления пользователя:', err);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// ===== MESSAGES (с удалением) =====
+app.post('/api/messages', async (req, res) => {
+    const { sender_id, receiver_id, message } = req.body;
+    if (!message) return res.status(400).json({ error: 'Сообщение не может быть пустым' });
+
+    try {
+        const result = await pool.query(
+            `INSERT INTO messages (sender_id, receiver_id, message) VALUES ($1, $2, $3) RETURNING id`,
+            [sender_id, receiver_id, message]
+        );
+        res.json({ success: true, message_id: result.rows[0].id });
+    } catch (err) {
+        console.error('❌ Ошибка отправки сообщения:', err);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.get('/api/messages/:user1/:user2', async (req, res) => {
+    const user1 = req.params.user1;
+    const user2 = req.params.user2;
+    try {
+        const result = await pool.query(`
+            SELECT * FROM messages 
+            WHERE (sender_id = $1 AND receiver_id = $2) OR (sender_id = $2 AND receiver_id = $1)
+            ORDER BY created_at ASC
+        `, [user1, user2]);
+        
+        await pool.query("UPDATE messages SET is_read = 1 WHERE sender_id = $1 AND receiver_id = $2", [user2, user1]);
+        const messagesWithDate = result.rows.map(msg => ({
+            ...msg,
+            formatted_date: formatMessageDate(msg.created_at)
+        }));
+        res.json(messagesWithDate || []);
+    } catch (err) {
+        console.error('❌ Ошибка получения сообщений:', err);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.delete('/api/message/:id', async (req, res) => {
+    const id = req.params.id;
+    try {
+        await pool.query("DELETE FROM messages WHERE id = $1", [id]);
+        res.json({ success: true, message: 'Сообщение удалено' });
+    } catch (err) {
+        console.error('❌ Ошибка удаления сообщения:', err);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.get('/api/chats/:user_id', async (req, res) => {
+    const user_id = req.params.user_id;
+    try {
+        const result = await pool.query(`
+            SELECT DISTINCT 
+                CASE 
+                    WHEN m.sender_id = $1 THEN m.receiver_id
+                    ELSE m.sender_id
+                END AS chat_user_id,
+                u.username,
+                u.full_name,
+                u.profile_pic,
+                (SELECT message FROM messages 
+                 WHERE (sender_id = $1 AND receiver_id = u.id) OR (sender_id = u.id AND receiver_id = $1)
+                 ORDER BY created_at DESC LIMIT 1) as last_message,
+                (SELECT created_at FROM messages 
+                 WHERE (sender_id = $1 AND receiver_id = u.id) OR (sender_id = u.id AND receiver_id = $1)
+                 ORDER BY created_at DESC LIMIT 1) as last_message_time,
+                (SELECT COUNT(*) FROM messages 
+                 WHERE sender_id = u.id AND receiver_id = $1 AND is_read = 0) as unread_count
+            FROM messages m
+            JOIN users u ON u.id = CASE 
+                WHEN m.sender_id = $1 THEN m.receiver_id
+                ELSE m.sender_id
+            END
+            WHERE m.sender_id = $1 OR m.receiver_id = $1
+            GROUP BY m.sender_id, m.receiver_id, u.id, u.username, u.full_name, u.profile_pic
+            ORDER BY last_message_time DESC
+        `, [user_id]);
+        res.json(result.rows || []);
+    } catch (err) {
+        console.error('❌ Ошибка получения чатов:', err);
         res.status(500).json({ error: err.message });
     }
 });
@@ -772,81 +856,6 @@ app.get('/api/notifications/unread/:user_id', async (req, res) => {
         res.json({ count: parseInt(result.rows[0].count) || 0 });
     } catch (err) {
         console.error('❌ Ошибка получения непрочитанных уведомлений:', err);
-        res.status(500).json({ error: err.message });
-    }
-});
-
-// ===== MESSAGES =====
-app.post('/api/messages', async (req, res) => {
-    const { sender_id, receiver_id, message } = req.body;
-    if (!message) return res.status(400).json({ error: 'Сообщение не может быть пустым' });
-
-    try {
-        const result = await pool.query(
-            `INSERT INTO messages (sender_id, receiver_id, message) VALUES ($1, $2, $3) RETURNING id`,
-            [sender_id, receiver_id, message]
-        );
-        res.json({ success: true, message_id: result.rows[0].id });
-    } catch (err) {
-        console.error('❌ Ошибка отправки сообщения:', err);
-        res.status(500).json({ error: err.message });
-    }
-});
-
-app.get('/api/messages/:user1/:user2', async (req, res) => {
-    const user1 = req.params.user1;
-    const user2 = req.params.user2;
-    try {
-        const result = await pool.query(`
-            SELECT * FROM messages 
-            WHERE (sender_id = $1 AND receiver_id = $2) OR (sender_id = $2 AND receiver_id = $1)
-            ORDER BY created_at ASC
-        `, [user1, user2]);
-        
-        await pool.query("UPDATE messages SET is_read = 1 WHERE sender_id = $1 AND receiver_id = $2", [user2, user1]);
-        const messagesWithDate = result.rows.map(msg => ({
-            ...msg,
-            formatted_date: formatMessageDate(msg.created_at)
-        }));
-        res.json(messagesWithDate || []);
-    } catch (err) {
-        console.error('❌ Ошибка получения сообщений:', err);
-        res.status(500).json({ error: err.message });
-    }
-});
-
-app.get('/api/chats/:user_id', async (req, res) => {
-    const user_id = req.params.user_id;
-    try {
-        const result = await pool.query(`
-            SELECT DISTINCT 
-                CASE 
-                    WHEN m.sender_id = $1 THEN m.receiver_id
-                    ELSE m.sender_id
-                END AS chat_user_id,
-                u.username,
-                u.full_name,
-                u.profile_pic,
-                (SELECT message FROM messages 
-                 WHERE (sender_id = $1 AND receiver_id = u.id) OR (sender_id = u.id AND receiver_id = $1)
-                 ORDER BY created_at DESC LIMIT 1) as last_message,
-                (SELECT created_at FROM messages 
-                 WHERE (sender_id = $1 AND receiver_id = u.id) OR (sender_id = u.id AND receiver_id = $1)
-                 ORDER BY created_at DESC LIMIT 1) as last_message_time,
-                (SELECT COUNT(*) FROM messages 
-                 WHERE sender_id = u.id AND receiver_id = $1 AND is_read = 0) as unread_count
-            FROM messages m
-            JOIN users u ON u.id = CASE 
-                WHEN m.sender_id = $1 THEN m.receiver_id
-                ELSE m.sender_id
-            END
-            WHERE m.sender_id = $1 OR m.receiver_id = $1
-            GROUP BY m.sender_id, m.receiver_id, u.id, u.username, u.full_name, u.profile_pic
-            ORDER BY last_message_time DESC
-        `, [user_id]);
-        res.json(result.rows || []);
-    } catch (err) {
-        console.error('❌ Ошибка получения чатов:', err);
         res.status(500).json({ error: err.message });
     }
 });
