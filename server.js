@@ -640,7 +640,7 @@ app.get('/api/user/:id', async (req, res) => {
     }
 });
 
-// ===== USER UPDATE (исправленный - пароль не обязателен) =====
+// ===== USER UPDATE (ИСПРАВЛЕННЫЙ - пароль НЕ ОБЯЗАТЕЛЕН) =====
 app.put('/api/user/:id', async (req, res) => {
     const id = req.params.id;
     const { username, full_name, bio, password } = req.body;
