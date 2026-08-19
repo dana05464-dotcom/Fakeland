@@ -773,6 +773,57 @@ app.get('/api/messages/:user1/:user2', async (req, res) => {
         res.status(500).json({ error: err.message });
     }
 });
+// ===== EDIT MESSAGE =====
+app.put('/api/message/:id', async (req, res) => {
+    const id = req.params.id;
+    const { sender_id, message } = req.body;
+
+    if (!message || !message.trim()) {
+        return res.status(400).json({
+            error: 'Сообщение не может быть пустым'
+        });
+    }
+
+    try {
+        // Проверяем, что сообщение принадлежит пользователю
+        const check = await pool.query(
+            'SELECT sender_id FROM messages WHERE id = $1',
+            [id]
+        );
+
+        if (check.rows.length === 0) {
+            return res.status(404).json({
+                error: 'Сообщение не найдено'
+            });
+        }
+
+        if (Number(check.rows[0].sender_id) !== Number(sender_id)) {
+            return res.status(403).json({
+                error: 'Нельзя изменять чужое сообщение'
+            });
+        }
+
+        const result = await pool.query(
+            `UPDATE messages
+             SET message = $1
+             WHERE id = $2
+             RETURNING *`,
+            [message.trim(), id]
+        );
+
+        res.json({
+            success: true,
+            message: 'Сообщение изменено',
+            updated_message: result.rows[0]
+        });
+
+    } catch (err) {
+        console.error('❌ Ошибка изменения сообщения:', err);
+        res.status(500).json({
+            error: err.message
+        });
+    }
+});
 
 app.delete('/api/message/:id', async (req, res) => {
     const id = req.params.id;

@@ -35,6 +35,28 @@ function applyTheme() {
 
 // ==================== API ====================
 const API = {
+    async editMessage(id, sender_id, message) {
+    try {
+        const res = await fetch(`${API_URL}/message/${id}`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                sender_id,
+                message
+            })
+        });
+
+        return await res.json();
+    } catch (error) {
+        console.error('Ошибка изменения сообщения:', error);
+        return {
+            success: false,
+            error: 'Network error'
+        };
+    }
+},
     async register(data) {
         try {
             const res = await fetch(`${API_URL}/register`, {
@@ -369,6 +391,31 @@ async updateUser(id, data) {
     },
 
     // ===== ДОБАВЬТЕ ЭТОТ МЕТОД =====
+
+    async editMessage(id, sender_id, message) {
+    try {
+        const res = await fetch(`${API_URL}/message/${id}`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                sender_id,
+                message
+            })
+        });
+
+        return await res.json();
+    } catch (error) {
+        return {
+            success: false,
+            error: 'Network error'
+        };
+    }
+},
+
+
+
     async deleteMessage(id) {
         try {
             const res = await fetch(`${API_URL}/message/${id}`, { 
