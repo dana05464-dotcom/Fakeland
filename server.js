@@ -5,7 +5,38 @@ const bcrypt = require('bcryptjs');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const { createClient } = require('@supabase/supabase-js');
 
+const SUPABASE_URL = process.env.SUPABASE_URL;
+const SUPABASE_SECRET_KEY = process.env.SUPABASE_SECRET_KEY;
+const SUPABASE_BUCKET = process.env.SUPABASE_BUCKET || 'images';
+
+const supabase = createClient(
+    SUPABASE_URL,
+    SUPABASE_SECRET_KEY
+);
+
+async function uploadToSupabase(file, folder) {
+    const safeName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const filePath = `${folder}/${Date.now()}_${safeName}`;
+
+    const { error } = await supabase.storage
+        .from(SUPABASE_BUCKET)
+        .upload(filePath, file.buffer, {
+            contentType: file.mimetype,
+            upsert: false
+        });
+
+    if (error) {
+        throw new Error(error.message);
+    }
+
+    const { data } = supabase.storage
+        .from(SUPABASE_BUCKET)
+        .getPublicUrl(filePath);
+
+    return data.publicUrl;
+}
 const app = express();
 const PORT = process.env.PORT || 5501;
 
@@ -38,14 +69,7 @@ if (!fs.existsSync('uploads')) {
 app.use('/uploads', express.static('uploads'));
 
 // ============ MULTER ============
-const storage = multer.diskStorage({
-    destination: (req, file, cb) => {
-        cb(null, 'uploads/');
-    },
-    filename: (req, file, cb) => {
-        cb(null, Date.now() + '_' + file.originalname);
-    }
-});
+const storage = multer.memoryStorage();
 
 const upload = multer({
     storage: storage,
@@ -334,18 +358,35 @@ app.get('/api/posts', async (req, res) => {
 
 app.post('/api/posts', upload.single('image'), async (req, res) => {
     const { user_id, caption } = req.body;
-    const image = req.file ? req.file.filename : null;
-    if (!image) return res.status(400).json({ error: 'Изображение обязательно' });
+
+    if (!req.file) {
+        return res.status(400).json({
+            error: 'Изображение обязательно'
+        });
+    }
 
     try {
+        const imageUrl = await uploadToSupabase(req.file, 'posts');
+
         const result = await pool.query(
-            `INSERT INTO posts (user_id, image, caption) VALUES ($1, $2, $3) RETURNING id`,
-            [user_id, image, caption || '']
+            `INSERT INTO posts (user_id, image, caption)
+             VALUES ($1, $2, $3)
+             RETURNING id`,
+            [user_id, imageUrl, caption || '']
         );
-        res.json({ success: true, message: 'Пост создан', post_id: result.rows[0].id });
+
+        res.json({
+            success: true,
+            message: 'Пост создан',
+            post_id: result.rows[0].id,
+            image: imageUrl
+        });
+
     } catch (err) {
         console.error('❌ Ошибка создания поста:', err);
-        res.status(500).json({ error: err.message });
+        res.status(500).json({
+            error: err.message
+        });
     }
 });
 
@@ -401,30 +442,36 @@ app.delete('/api/post/:id', async (req, res) => {
 // ===== PROFILE PHOTO =====
 app.put('/api/user/:id/photo', upload.single('profile_pic'), async (req, res) => {
     const id = req.params.id;
-    const profile_pic = req.file ? req.file.filename : null;
-    
-    if (!profile_pic) {
-        return res.status(400).json({ error: 'Изображение обязательно' });
-    }
-    
-    try {
-        const oldResult = await pool.query("SELECT profile_pic FROM users WHERE id = $1", [id]);
-        if (oldResult.rows.length > 0 && oldResult.rows[0].profile_pic) {
-            const oldPath = path.join(__dirname, 'uploads', oldResult.rows[0].profile_pic);
-            if (fs.existsSync(oldPath)) {
-                try { fs.unlinkSync(oldPath); } catch(e) {}
-            }
-        }
-        
-        await pool.query("UPDATE users SET profile_pic = $1 WHERE id = $2", [profile_pic, id]);
-        res.json({ 
-            success: true, 
-            message: 'Фото профиля обновлено',
-            profile_pic: profile_pic
+
+    if (!req.file) {
+        return res.status(400).json({
+            error: 'Изображение обязательно'
         });
+    }
+
+    try {
+        const profilePicUrl = await uploadToSupabase(
+            req.file,
+            `profiles/${id}`
+        );
+
+        await pool.query(
+            "UPDATE users SET profile_pic = $1 WHERE id = $2",
+            [profilePicUrl, id]
+        );
+
+        res.json({
+            success: true,
+            message: 'Фото профиля обновлено',
+            profile_pic: profilePicUrl
+        });
+
     } catch (err) {
         console.error('❌ Ошибка обновления фото профиля:', err);
-        res.status(500).json({ error: err.message });
+
+        res.status(500).json({
+            error: err.message
+        });
     }
 });
 
