@@ -1447,84 +1447,174 @@ async function renderMessages() {
     document.getElementById('app').innerHTML = `
         <nav class="navbar">
             <div class="nav-container">
-                <div class="nav-left"><h1>📸 Instagram</h1></div>
+                <div class="nav-left">
+                    <h1>📸 Instagram</h1>
+                </div>
+
                 <div class="nav-right">
-                    <button class="theme-toggle" onclick="toggleTheme()" style="background:none; border:none; font-size:22px; cursor:pointer; margin-right:10px; transition:all 0.3s; border-radius:50%; width:40px; height:40px; display:flex; align-items:center; justify-content:center;" onmouseover="this.style.background='rgba(0,0,0,0.05)';this.style.transform='scale(1.1)'" onmouseout="this.style.background='none';this.style.transform='scale(1)'">
+                    <button
+                        class="theme-toggle"
+                        onclick="toggleTheme()"
+                        style="background:none;border:none;font-size:22px;cursor:pointer;margin-right:10px;transition:all 0.3s;border-radius:50%;width:40px;height:40px;display:flex;align-items:center;justify-content:center;"
+                        onmouseover="this.style.background='rgba(0,0,0,0.05)';this.style.transform='scale(1.1)'"
+                        onmouseout="this.style.background='none';this.style.transform='scale(1)'"
+                    >
                         ${isDarkMode ? '☀️' : '🌙'}
                     </button>
-                    <button class="nav-link" onclick="navigateTo('home')" style="font-size:24px; transition:all 0.3s; border-radius:50%; width:40px; height:40px; display:flex; align-items:center; justify-content:center;" onmouseover="this.style.background='rgba(0,0,0,0.05)';this.style.transform='scale(1.1)'" onmouseout="this.style.background='none';this.style.transform='scale(1)'">🏠</button>
+
+                    <button
+                        class="nav-link"
+                        onclick="navigateTo('home')"
+                        style="font-size:24px;transition:all 0.3s;border-radius:50%;width:40px;height:40px;display:flex;align-items:center;justify-content:center;"
+                        onmouseover="this.style.background='rgba(0,0,0,0.05)';this.style.transform='scale(1.1)'"
+                        onmouseout="this.style.background='none';this.style.transform='scale(1)'"
+                    >
+                        🏠
+                    </button>
                 </div>
             </div>
         </nav>
+
         <div class="container">
             <div style="max-width:600px;margin:0 auto;">
-                <h2 style="color:${isDarkMode ? 'white' : '#262626'};">💬 Сообщения</h2>
+
+                <h2 style="color:${isDarkMode ? 'white' : '#262626'};">
+                    💬 Сообщения
+                </h2>
+
                 <div id="chatList">
-                    ${chats.length === 0 ? `
-                        <div style="text-align:center;padding:60px 20px;color:#8e8e8e;">
-                            <div style="font-size:48px;margin-bottom:20px;">💬</div>
-                            <h3>Нет сообщений</h3>
-                            <p>Найдите пользователя и напишите ему</p>
-                        </div>
-                    ` : `
-                        ${chats.map(chat => `
-                            <div style="display:flex;align-items:center;gap:15px;padding:12px 15px;background:${isDarkMode ? '#2d2d2d' : 'white'};border:1px solid #dbdbdb;border-radius:12px;margin-bottom:8px;cursor:pointer;position:relative;" onclick="openChat(${chat.chat_user_id})">
-                                ${chat.profile_pic ?
-                                    `<img src="${getImageUrl(chat.profile_pic)}" style="width:50px;height:50px;border-radius:50%;object-fit:cover;border:2px solid #0095f6;">` :
-                                    `<span style="font-size:32px;">👤</span>`
-                                }
-                                <div style="flex:1;">
-                                    <div style="font-weight:600; color:${isDarkMode ? 'white' : '#262626'};">${chat.username}</div>
-                                    <div style="color:#8e8e8e;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px;">
-                                        ${chat.last_message || 'Напишите сообщение...'}
-                                    </div>
+                    ${
+                        chats.length === 0
+                            ? `
+                                <div style="text-align:center;padding:60px 20px;color:#8e8e8e;">
+                                    <div style="font-size:48px;margin-bottom:20px;">💬</div>
+                                    <h3>Нет сообщений</h3>
+                                    <p>Найдите пользователя и напишите ему</p>
                                 </div>
-                                ${chat.unread_count > 0 ? `
-                                    <div style="background:#ed4956;color:white;border-radius:50%;padding:2px 8px;font-size:12px;min-width:20px;text-align:center;">
-                                        ${chat.unread_count}
+                            `
+                            : `
+                                ${chats.map(chat => `
+                                    <div
+                                        style="display:flex;align-items:center;gap:15px;padding:12px 15px;background:${isDarkMode ? '#2d2d2d' : 'white'};border:1px solid #dbdbdb;border-radius:12px;margin-bottom:8px;cursor:pointer;position:relative;"
+                                        onclick="openChat(${chat.chat_user_id})"
+                                    >
+
+                                        ${
+                                            chat.profile_pic
+                                                ? `
+                                                    <img
+                                                        src="${getImageUrl(chat.profile_pic)}"
+                                                        style="width:50px;height:50px;border-radius:50%;object-fit:cover;border:2px solid #0095f6;"
+                                                    >
+                                                `
+                                                : `<span style="font-size:32px;">👤</span>`
+                                        }
+
+                                        <div style="flex:1;">
+                                            <div style="font-weight:600;color:${isDarkMode ? 'white' : '#262626'};">
+                                                ${chat.username}
+                                            </div>
+
+                                            <div style="color:#8e8e8e;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px;">
+                                                ${chat.last_message || 'Напишите сообщение...'}
+                                            </div>
+                                        </div>
+
+                                        ${
+                                            chat.unread_count > 0
+                                                ? `
+                                                    <div style="background:#ed4956;color:white;border-radius:50%;padding:2px 8px;font-size:12px;min-width:20px;text-align:center;">
+                                                        ${chat.unread_count}
+                                                    </div>
+                                                `
+                                                : ''
+                                        }
+
                                     </div>
-                                ` : ''}
-                            </div>
-                        `).join('')}
-                    `}
+                                `).join('')}
+                            `
+                    }
                 </div>
-                <div id="chatWindow" style="display:none; margin-top:20px;">
-                    <button onclick="closeChat()" style="background:none; border:none; color:#0095f6; font-weight:600; cursor:pointer; margin-bottom:10px;">
+
+                <div id="chatWindow" style="display:none;margin-top:20px;">
+
+                    <button
+                        onclick="closeChat()"
+                        style="background:none;border:none;color:#0095f6;font-weight:600;cursor:pointer;margin-bottom:10px;"
+                    >
                         ← Назад
                     </button>
-                    <div id="messagesContainer" style="max-height:400px; overflow-y:auto; padding:10px; background:${isDarkMode ? '#2d2d2d' : 'white'}; border-radius:12px; border:1px solid #dbdbdb;"></div>
-                    <form id="messageForm" style="display:flex; gap:10px; margin-top:10px;">
-                        <input type="text" id="messageInput" placeholder="Напишите сообщение..." style="flex:1; padding:10px; border:1px solid #dbdbdb; border-radius:25px; outline:none; font-size:14px; background:${isDarkMode ? '#2d2d2d' : 'white'}; color:${isDarkMode ? 'white' : '#262626'};">
-                        <button type="submit" style="padding:10px 20px; background:#0095f6; color:white; border:none; border-radius:25px; font-weight:600; cursor:pointer;">Отправить</button>
+
+                    <div
+                        id="messagesContainer"
+                        style="max-height:400px;overflow-y:auto;padding:10px;background:${isDarkMode ? '#2d2d2d' : 'white'};border-radius:12px;border:1px solid #dbdbdb;"
+                    ></div>
+
+                    <form
+                        id="messageForm"
+                        style="display:flex;gap:10px;margin-top:10px;"
+                    >
+                        <input
+                            type="text"
+                            id="messageInput"
+                            placeholder="Напишите сообщение..."
+                            style="flex:1;padding:10px;border:1px solid #dbdbdb;border-radius:25px;outline:none;font-size:14px;background:${isDarkMode ? '#2d2d2d' : 'white'};color:${isDarkMode ? 'white' : '#262626'};"
+                        >
+
+                        <button
+                            type="submit"
+                            style="padding:10px 20px;background:#0095f6;color:white;border:none;border-radius:25px;font-weight:600;cursor:pointer;"
+                        >
+                            Отправить
+                        </button>
                     </form>
+
                 </div>
             </div>
         </div>
+
         ${renderBottomNav('messages')}
     `;
+
     applyTheme();
 
+    // ==================== ОТКРЫТИЕ ЧАТА ====================
+
     window.openChat = async function(userId) {
+
+        // Запоминаем текущий чат
+        window.currentChatUserId = userId;
+
         const user = await API.getUser(userId);
+
         if (!user) return;
 
         document.getElementById('chatList').style.display = 'none';
         document.getElementById('chatWindow').style.display = 'block';
 
         const container = document.getElementById('messagesContainer');
+
         container.innerHTML = `
-            <div style="text-align:center;padding:10px;font-weight:600;border-bottom:1px solid #efefef;margin-bottom:10px; color:${isDarkMode ? 'white' : '#262626'};">
+            <div
+                style="text-align:center;padding:10px;font-weight:600;border-bottom:1px solid #efefef;margin-bottom:10px;color:${isDarkMode ? 'white' : '#262626'};"
+            >
                 💬 ${user.username}
             </div>
+
             <div id="messagesList"></div>
         `;
 
         await loadMessages(userId);
 
+        // ==================== ОТПРАВКА СООБЩЕНИЯ ====================
+
         document.getElementById('messageForm').onsubmit = async function(e) {
+
             e.preventDefault();
+
             const input = document.getElementById('messageInput');
             const message = input.value.trim();
+
             if (!message) return;
 
             const result = await API.sendMessage({
@@ -1534,77 +1624,257 @@ async function renderMessages() {
             });
 
             if (result.success) {
+
                 input.value = '';
+
                 await loadMessages(userId);
-                const container = document.getElementById('messagesContainer');
-                container.scrollTop = container.scrollHeight;
+
+                const messagesContainer =
+                    document.getElementById('messagesContainer');
+
+                if (messagesContainer) {
+                    messagesContainer.scrollTop =
+                        messagesContainer.scrollHeight;
+                }
             }
         };
     };
 
+    // ==================== ЗАКРЫТИЕ ЧАТА ====================
+
     window.closeChat = function() {
+
+        window.currentChatUserId = null;
+
         document.getElementById('chatList').style.display = 'block';
         document.getElementById('chatWindow').style.display = 'none';
+
         renderMessages();
     };
 
+    // ==================== ЗАГРУЗКА СООБЩЕНИЙ ====================
+
     window.loadMessages = async function(userId) {
-        const messages = await API.getMessages(currentUser.id, userId);
-        const container = document.getElementById('messagesList');
+
+        // Запоминаем текущий чат
+        window.currentChatUserId = userId;
+
+        const messages = await API.getMessages(
+            currentUser.id,
+            userId
+        );
+
+        const container =
+            document.getElementById('messagesList');
+
         if (!container) return;
 
-        const otherUser = await API.getUser(userId);
-        const currentUserInfo = await API.getUser(currentUser.id);
+        const otherUser =
+            await API.getUser(userId);
+
+        const currentUserInfo =
+            await API.getUser(currentUser.id);
 
         container.innerHTML = messages.map(msg => {
-            const isOwnMessage = msg.sender_id === currentUser.id;
-            const senderName = isOwnMessage ? currentUserInfo.username : otherUser.username;
+
+            const isOwnMessage =
+                Number(msg.sender_id) === Number(currentUser.id);
+
+            const senderName =
+                isOwnMessage
+                    ? currentUserInfo.username
+                    : otherUser.username;
+
             const messageId = msg.id;
 
             return `
-                <div style="display:flex; flex-direction:column; align-items:${isOwnMessage ? 'flex-end' : 'flex-start'}; margin-bottom:12px; width:100%; position:relative;">
-                    <div style="font-size:11px; color:#8e8e8e; margin-bottom:2px; padding:0 10px; display:flex; align-items:center; gap:8px;">
+                <div
+                    style="
+                        display:flex;
+                        flex-direction:column;
+                        align-items:${isOwnMessage ? 'flex-end' : 'flex-start'};
+                        margin-bottom:12px;
+                        width:100%;
+                        position:relative;
+                    "
+                >
+
+                    <!-- ИМЯ + КНОПКИ -->
+
+                    <div
+                        style="
+                            font-size:11px;
+                            color:#8e8e8e;
+                            margin-bottom:2px;
+                            padding:0 10px;
+                            display:flex;
+                            align-items:center;
+                            gap:8px;
+                        "
+                    >
+
                         ${isOwnMessage ? 'Вы' : senderName}
-                        ${isOwnMessage ? `
-                            <button onclick="deleteMessage(${messageId})" style="background:none; border:none; color:#ed4956; cursor:pointer; font-size:14px; padding:0 4px;" title="Удалить сообщение">🗑️</button>
-                        ` : ''}
+
+                        ${
+                            isOwnMessage
+                                ? `
+                                    <button
+                                        onclick='editChatMessage(
+                                            ${messageId},
+                                            ${msg.sender_id},
+                                            ${JSON.stringify(msg.message)}
+                                        )'
+                                        style="
+                                            background:none;
+                                            border:none;
+                                            color:#0095f6;
+                                            cursor:pointer;
+                                            font-size:14px;
+                                            padding:0 4px;
+                                        "
+                                        title="Изменить сообщение"
+                                    >
+                                        ✏️
+                                    </button>
+
+                                    <button
+                                        onclick="deleteMessage(${messageId})"
+                                        style="
+                                            background:none;
+                                            border:none;
+                                            color:#ed4956;
+                                            cursor:pointer;
+                                            font-size:14px;
+                                            padding:0 4px;
+                                        "
+                                        title="Удалить сообщение"
+                                    >
+                                        🗑️
+                                    </button>
+                                `
+                                : ''
+                        }
+
                     </div>
-                    <div style="max-width:75%;padding:10px 15px;border-radius:18px;
-                                background:${isOwnMessage ? '#0095f6' : (isDarkMode ? '#3d3d3d' : '#efefef')};
-                                color:${isOwnMessage ? 'white' : (isDarkMode ? 'white' : '#262626')};
-                                word-wrap:break-word;
-                                border-bottom-${isOwnMessage ? 'right' : 'left'}-radius:4px;
-                                position:relative;">
+
+                    <!-- СООБЩЕНИЕ -->
+
+                    <div
+                        style="
+                            max-width:75%;
+                            padding:10px 15px;
+                            border-radius:18px;
+                            background:${isOwnMessage
+                                ? '#0095f6'
+                                : (isDarkMode ? '#3d3d3d' : '#efefef')};
+                            color:${isOwnMessage
+                                ? 'white'
+                                : (isDarkMode ? 'white' : '#262626')};
+                            word-wrap:break-word;
+                            border-bottom-${isOwnMessage ? 'right' : 'left'}-radius:4px;
+                            position:relative;
+                        "
+                    >
+
                         ${msg.message}
-                        <div style="font-size:10px;color:${isOwnMessage ? 'rgba(255,255,255,0.7)' : '#8e8e8e'};margin-top:4px;text-align:${isOwnMessage ? 'right' : 'left'};">
+
+                        <div
+                            style="
+                                font-size:10px;
+                                color:${isOwnMessage
+                                    ? 'rgba(255,255,255,0.7)'
+                                    : '#8e8e8e'};
+                                margin-top:4px;
+                                text-align:${isOwnMessage ? 'right' : 'left'};
+                            "
+                        >
                             ${msg.formatted_date || 'Только что'}
                         </div>
+
                     </div>
+
                 </div>
             `;
+
         }).join('');
 
-        const messagesContainer = document.getElementById('messagesContainer');
+        const messagesContainer =
+            document.getElementById('messagesContainer');
+
         if (messagesContainer) {
-            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+            messagesContainer.scrollTop =
+                messagesContainer.scrollHeight;
         }
     };
 
-    // Функция удаления сообщения
+    // ==================== РЕДАКТИРОВАНИЕ ====================
+
+    window.editChatMessage = async function(
+        messageId,
+        senderId,
+        oldMessage
+    ) {
+
+        const newMessage = prompt(
+            'Изменить сообщение:',
+            oldMessage
+        );
+
+        if (newMessage === null) return;
+
+        const message = newMessage.trim();
+
+        if (!message) {
+            alert('Сообщение не может быть пустым');
+            return;
+        }
+
+        const result = await API.editMessage(
+            messageId,
+            senderId,
+            message
+        );
+
+        if (!result.success) {
+            alert(
+                result.error ||
+                'Ошибка изменения сообщения'
+            );
+            return;
+        }
+
+        await loadMessages(
+            window.currentChatUserId
+        );
+    };
+
+    // ==================== УДАЛЕНИЕ ====================
+
     window.deleteMessage = async function(messageId) {
-        if (confirm('Удалить это сообщение?')) {
-            const result = await API.deleteMessage(messageId);
-            if (result.success) {
-                // Обновляем чат
-                const currentChatId = document.querySelector('.chat-user-id')?.dataset?.userId;
-                if (currentChatId) {
-                    await loadMessages(currentChatId);
-                } else {
-                    renderMessages();
-                }
+
+        if (!confirm('Удалить это сообщение?')) {
+            return;
+        }
+
+        const result =
+            await API.deleteMessage(messageId);
+
+        if (result.success) {
+
+            if (window.currentChatUserId) {
+                await loadMessages(
+                    window.currentChatUserId
+                );
             } else {
-                alert('Ошибка при удалении сообщения');
+                renderMessages();
             }
+
+        } else {
+
+            alert(
+                result.error ||
+                'Ошибка при удалении сообщения'
+            );
         }
     };
 }
