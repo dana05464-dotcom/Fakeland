@@ -141,13 +141,17 @@ const API = {
 
     async comment(data) {
         try {
+            console.log('📤 Отправка комментария:', data);
             const res = await fetch(`${API_URL}/comment`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(data)
             });
-            return await res.json();
+            const result = await res.json();
+            console.log('📥 Ответ комментария:', result);
+            return result;
         } catch (error) {
+            console.error('❌ Ошибка комментария:', error);
             return { error: 'Network error' };
         }
     },
@@ -372,28 +376,18 @@ const API = {
         try {
             const res = await fetch(`${API_URL}/message/${id}`, {
                 method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    sender_id,
-                    message
-                })
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ sender_id, message })
             });
             return await res.json();
         } catch (error) {
-            return {
-                success: false,
-                error: 'Network error'
-            };
+            return { success: false, error: 'Network error' };
         }
     },
 
     async deleteMessage(id) {
         try {
-            const res = await fetch(`${API_URL}/message/${id}`, { 
-                method: 'DELETE' 
-            });
+            const res = await fetch(`${API_URL}/message/${id}`, { method: 'DELETE' });
             return await res.json();
         } catch (error) {
             console.error('❌ Ошибка удаления сообщения:', error);
@@ -692,11 +686,13 @@ async function renderHome() {
             const input = this.querySelector('.comment-input');
             const comment = input.value.trim();
 
-            if (comment) {
+            if (!comment) return;
+
+            try {
                 const result = await API.comment({
                     user_id: currentUser.id,
-                    post_id: postId,
-                    comment
+                    post_id: parseInt(postId),
+                    comment: comment
                 });
 
                 if (result.status === 'success') {
@@ -724,7 +720,12 @@ async function renderHome() {
                     `;
                     commentsSection.insertBefore(newComment, commentsSection.lastElementChild);
                     input.value = '';
+                } else {
+                    alert('Ошибка при отправке комментария');
                 }
+            } catch (error) {
+                console.error('❌ Ошибка:', error);
+                alert('Ошибка при отправке комментария');
             }
         });
     });
@@ -1280,11 +1281,13 @@ async function openPostModal(postId) {
         const input = this.querySelector('.comment-input');
         const comment = input.value.trim();
 
-        if (comment) {
+        if (!comment) return;
+
+        try {
             const result = await API.comment({
                 user_id: currentUser.id,
-                post_id: postId,
-                comment
+                post_id: parseInt(postId),
+                comment: comment
             });
 
             if (result.status === 'success') {
@@ -1309,6 +1312,9 @@ async function openPostModal(postId) {
                 commentsContainer.appendChild(newComment);
                 input.value = '';
             }
+        } catch (error) {
+            console.error('❌ Ошибка:', error);
+            alert('Ошибка при отправке комментария');
         }
     });
 }

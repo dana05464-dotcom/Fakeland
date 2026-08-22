@@ -7,14 +7,14 @@ const path = require('path');
 const fs = require('fs');
 const { createClient } = require('@supabase/supabase-js');
 
+const app = express();
+const PORT = process.env.PORT || 5501;
+
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SECRET_KEY = process.env.SUPABASE_SECRET_KEY;
 const SUPABASE_BUCKET = process.env.SUPABASE_BUCKET || 'images';
 
-const supabase = createClient(
-    SUPABASE_URL,
-    SUPABASE_SECRET_KEY
-);
+const supabase = createClient(SUPABASE_URL, SUPABASE_SECRET_KEY);
 
 async function uploadToSupabase(file, folder) {
     const safeName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
@@ -31,14 +31,9 @@ async function uploadToSupabase(file, folder) {
         throw new Error(error.message);
     }
 
-    const { data } = supabase.storage
-        .from(SUPABASE_BUCKET)
-        .getPublicUrl(filePath);
-
+    const { data } = supabase.storage.from(SUPABASE_BUCKET).getPublicUrl(filePath);
     return data.publicUrl;
 }
-const app = express();
-const PORT = process.env.PORT || 5501;
 
 // ============ PostgreSQL CONNECTION ============
 const pool = new Pool({
@@ -75,6 +70,61 @@ const upload = multer({
     storage: storage,
     limits: { fileSize: 5 * 1024 * 1024 }
 });
+
+// ============ ФОРМАТИРОВАНИЕ ДАТЫ ============
+function formatDate(dateStr) {
+    if (!dateStr) return 'Только что';
+    const date = new Date(dateStr);
+    const uzbekDate = new Date(date.getTime() + 5 * 60 * 60 * 1000);
+    const now = new Date();
+    const uzbekNow = new Date(now.getTime() + 5 * 60 * 60 * 1000);
+    const diff = uzbekNow - uzbekDate;
+    const diffDays = Math.floor(diff / (1000 * 60 * 60 * 24));
+    const diffHours = Math.floor(diff / (1000 * 60 * 60));
+    const diffMinutes = Math.floor(diff / (1000 * 60));
+    
+    if (diffMinutes < 1) return 'Только что';
+    if (diffHours < 1) return diffMinutes + ' минут назад';
+    if (diffDays < 1) return 'Сегодня в ' + uzbekDate.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    if (diffDays === 1) return 'Вчера в ' + uzbekDate.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    if (diffDays < 7) {
+        const days = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
+        return days[uzbekDate.getDay()] + ' в ' + uzbekDate.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    }
+    return uzbekDate.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' }) + 
+           ' в ' + uzbekDate.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+}
+
+function formatMessageDate(dateStr) {
+    if (!dateStr) return 'Только что';
+    const date = new Date(dateStr);
+    const uzbekDate = new Date(date.getTime() + 5 * 60 * 60 * 1000);
+    const now = new Date();
+    const uzbekNow = new Date(now.getTime() + 5 * 60 * 60 * 1000);
+    const diff = uzbekNow - uzbekDate;
+    const diffDays = Math.floor(diff / (1000 * 60 * 60 * 24));
+    const diffHours = Math.floor(diff / (1000 * 60 * 60));
+    const diffMinutes = Math.floor(diff / (1000 * 60));
+    
+    if (diffMinutes < 1) return 'Только что';
+    if (diffHours < 1) return diffMinutes + ' минут назад';
+    if (diffDays < 1) return 'Сегодня ' + uzbekDate.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    if (diffDays === 1) return 'Вчера ' + uzbekDate.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    if (diffDays < 7) {
+        const days = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
+        return days[uzbekDate.getDay()] + ' ' + uzbekDate.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    }
+    return uzbekDate.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }) + 
+           ' ' + uzbekDate.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+}
+
+function getImageUrl(image) {
+    if (!image) return '';
+    if (image.startsWith('http://') || image.startsWith('https://')) {
+        return image;
+    }
+    return `/uploads/${image}`;
+}
 
 // ============ DATABASE INITIALIZATION ============
 async function initDatabase() {
@@ -186,61 +236,6 @@ async function initDatabase() {
     } finally {
         client.release();
     }
-}
-
-// ============ ФОРМАТИРОВАНИЕ ДАТЫ ============
-function formatDate(dateStr) {
-    if (!dateStr) return 'Только что';
-    const date = new Date(dateStr);
-    const uzbekDate = new Date(date.getTime() + 5 * 60 * 60 * 1000);
-    const now = new Date();
-    const uzbekNow = new Date(now.getTime() + 5 * 60 * 60 * 1000);
-    const diff = uzbekNow - uzbekDate;
-    const diffDays = Math.floor(diff / (1000 * 60 * 60 * 24));
-    const diffHours = Math.floor(diff / (1000 * 60 * 60));
-    const diffMinutes = Math.floor(diff / (1000 * 60));
-    
-    if (diffMinutes < 1) return 'Только что';
-    if (diffHours < 1) return diffMinutes + ' минут назад';
-    if (diffDays < 1) return 'Сегодня в ' + uzbekDate.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-    if (diffDays === 1) return 'Вчера в ' + uzbekDate.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-    if (diffDays < 7) {
-        const days = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
-        return days[uzbekDate.getDay()] + ' в ' + uzbekDate.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-    }
-    return uzbekDate.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' }) + 
-           ' в ' + uzbekDate.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-}
-
-function formatMessageDate(dateStr) {
-    if (!dateStr) return 'Только что';
-    const date = new Date(dateStr);
-    const uzbekDate = new Date(date.getTime() + 5 * 60 * 60 * 1000);
-    const now = new Date();
-    const uzbekNow = new Date(now.getTime() + 5 * 60 * 60 * 1000);
-    const diff = uzbekNow - uzbekDate;
-    const diffDays = Math.floor(diff / (1000 * 60 * 60 * 24));
-    const diffHours = Math.floor(diff / (1000 * 60 * 60));
-    const diffMinutes = Math.floor(diff / (1000 * 60));
-    
-    if (diffMinutes < 1) return 'Только что';
-    if (diffHours < 1) return diffMinutes + ' минут назад';
-    if (diffDays < 1) return 'Сегодня ' + uzbekDate.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-    if (diffDays === 1) return 'Вчера ' + uzbekDate.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-    if (diffDays < 7) {
-        const days = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
-        return days[uzbekDate.getDay()] + ' ' + uzbekDate.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-    }
-    return uzbekDate.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }) + 
-           ' ' + uzbekDate.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-}
-
-function getImageUrl(image) {
-    if (!image) return '';
-    if (image.startsWith('http://') || image.startsWith('https://')) {
-        return image;
-    }
-    return `/uploads/${image}`;
 }
 
 // ============ API РОУТЫ ============
@@ -360,33 +355,24 @@ app.post('/api/posts', upload.single('image'), async (req, res) => {
     const { user_id, caption } = req.body;
 
     if (!req.file) {
-        return res.status(400).json({
-            error: 'Изображение обязательно'
-        });
+        return res.status(400).json({ error: 'Изображение обязательно' });
     }
 
     try {
         const imageUrl = await uploadToSupabase(req.file, 'posts');
-
         const result = await pool.query(
-            `INSERT INTO posts (user_id, image, caption)
-             VALUES ($1, $2, $3)
-             RETURNING id`,
+            `INSERT INTO posts (user_id, image, caption) VALUES ($1, $2, $3) RETURNING id`,
             [user_id, imageUrl, caption || '']
         );
-
         res.json({
             success: true,
             message: 'Пост создан',
             post_id: result.rows[0].id,
             image: imageUrl
         });
-
     } catch (err) {
         console.error('❌ Ошибка создания поста:', err);
-        res.status(500).json({
-            error: err.message
-        });
+        res.status(500).json({ error: err.message });
     }
 });
 
@@ -405,23 +391,15 @@ app.put('/api/posts/:id', async (req, res) => {
 
 app.put('/api/posts/:id/image', upload.single('image'), async (req, res) => {
     const id = req.params.id;
-    const image = req.file ? req.file.filename : null;
     
-    if (!image) {
+    if (!req.file) {
         return res.status(400).json({ error: 'Изображение обязательно' });
     }
     
     try {
-        const oldResult = await pool.query("SELECT image FROM posts WHERE id = $1", [id]);
-        if (oldResult.rows.length > 0 && oldResult.rows[0].image) {
-            const oldPath = path.join(__dirname, 'uploads', oldResult.rows[0].image);
-            if (fs.existsSync(oldPath)) {
-                try { fs.unlinkSync(oldPath); } catch(e) {}
-            }
-        }
-        
-        await pool.query("UPDATE posts SET image = $1 WHERE id = $2", [image, id]);
-        res.json({ success: true, message: 'Изображение обновлено' });
+        const imageUrl = await uploadToSupabase(req.file, 'posts');
+        await pool.query("UPDATE posts SET image = $1 WHERE id = $2", [imageUrl, id]);
+        res.json({ success: true, message: 'Изображение обновлено', image: imageUrl });
     } catch (err) {
         console.error('❌ Ошибка обновления изображения:', err);
         res.status(500).json({ error: err.message });
@@ -444,34 +422,20 @@ app.put('/api/user/:id/photo', upload.single('profile_pic'), async (req, res) =>
     const id = req.params.id;
 
     if (!req.file) {
-        return res.status(400).json({
-            error: 'Изображение обязательно'
-        });
+        return res.status(400).json({ error: 'Изображение обязательно' });
     }
 
     try {
-        const profilePicUrl = await uploadToSupabase(
-            req.file,
-            `profiles/${id}`
-        );
-
-        await pool.query(
-            "UPDATE users SET profile_pic = $1 WHERE id = $2",
-            [profilePicUrl, id]
-        );
-
+        const profilePicUrl = await uploadToSupabase(req.file, `profiles/${id}`);
+        await pool.query("UPDATE users SET profile_pic = $1 WHERE id = $2", [profilePicUrl, id]);
         res.json({
             success: true,
             message: 'Фото профиля обновлено',
             profile_pic: profilePicUrl
         });
-
     } catch (err) {
         console.error('❌ Ошибка обновления фото профиля:', err);
-
-        res.status(500).json({
-            error: err.message
-        });
+        res.status(500).json({ error: err.message });
     }
 });
 
@@ -508,26 +472,44 @@ app.post('/api/like', async (req, res) => {
 });
 
 // ===== COMMENTS =====
-app.get('/api/comments/:post_id', async (req, res) => {
-    const post_id = req.params.post_id;
+app.post('/api/comment', async (req, res) => {
+    const { user_id, post_id, comment } = req.body;
+
+    console.log('📝 Получен комментарий:', { user_id, post_id, comment });
+
+    if (!user_id || !post_id || !comment) {
+        return res.status(400).json({ 
+            status: 'error', 
+            error: 'Не все данные переданы' 
+        });
+    }
+
     try {
-        const result = await pool.query(`
-            SELECT c.*, u.username, u.profile_pic
-            FROM comments c
-            JOIN users u ON c.user_id = u.id
-            WHERE c.post_id = $1
-            ORDER BY c.created_at DESC
-        `, [post_id]);
+        const result = await pool.query(
+            `INSERT INTO comments (user_id, post_id, comment) VALUES ($1, $2, $3) RETURNING id`,
+            [user_id, post_id, comment]
+        );
         
-        // Добавляем форматированную дату для каждого комментария
-        const commentsWithDate = result.rows.map(comment => ({
-            ...comment,
-            formatted_date: formatDate(comment.created_at)
-        }));
+        const userResult = await pool.query("SELECT username FROM users WHERE id = $1", [user_id]);
         
-        res.json(commentsWithDate || []);
+        const postResult = await pool.query("SELECT user_id FROM posts WHERE id = $1", [post_id]);
+        if (postResult.rows.length > 0 && postResult.rows[0].user_id != user_id) {
+            await pool.query(
+                `INSERT INTO notifications (user_id, type, from_user_id, post_id, message) 
+                 VALUES ($1, $2, $3, $4, $5)`,
+                [postResult.rows[0].user_id, 'comment', user_id, post_id, `${userResult.rows[0].username} прокомментировал ваш пост: ${comment.substring(0, 30)}...`]
+            );
+        }
+        
+        res.json({
+            status: 'success',
+            username: userResult.rows[0].username,
+            comment: comment,
+            comment_id: result.rows[0].id,
+            user_id: user_id
+        });
     } catch (err) {
-        console.error('❌ Ошибка получения комментариев:', err);
+        console.error('❌ Ошибка комментария:', err);
         res.status(500).json({ error: err.message });
     }
 });
@@ -542,7 +524,13 @@ app.get('/api/comments/:post_id', async (req, res) => {
             WHERE c.post_id = $1
             ORDER BY c.created_at DESC
         `, [post_id]);
-        res.json(result.rows || []);
+        
+        const commentsWithDate = result.rows.map(comment => ({
+            ...comment,
+            formatted_date: formatDate(comment.created_at)
+        }));
+        
+        res.json(commentsWithDate || []);
     } catch (err) {
         console.error('❌ Ошибка получения комментариев:', err);
         res.status(500).json({ error: err.message });
@@ -765,55 +753,29 @@ app.get('/api/messages/:user1/:user2', async (req, res) => {
         res.status(500).json({ error: err.message });
     }
 });
-// ===== EDIT MESSAGE =====
+
 app.put('/api/message/:id', async (req, res) => {
     const id = req.params.id;
     const { sender_id, message } = req.body;
 
     if (!message || !message.trim()) {
-        return res.status(400).json({
-            error: 'Сообщение не может быть пустым'
-        });
+        return res.status(400).json({ error: 'Сообщение не может быть пустым' });
     }
 
     try {
-        // Проверяем, что сообщение принадлежит пользователю
-        const check = await pool.query(
-            'SELECT sender_id FROM messages WHERE id = $1',
-            [id]
-        );
-
+        const check = await pool.query('SELECT sender_id FROM messages WHERE id = $1', [id]);
         if (check.rows.length === 0) {
-            return res.status(404).json({
-                error: 'Сообщение не найдено'
-            });
+            return res.status(404).json({ error: 'Сообщение не найдено' });
         }
-
         if (Number(check.rows[0].sender_id) !== Number(sender_id)) {
-            return res.status(403).json({
-                error: 'Нельзя изменять чужое сообщение'
-            });
+            return res.status(403).json({ error: 'Нельзя изменять чужое сообщение' });
         }
 
-        const result = await pool.query(
-            `UPDATE messages
-             SET message = $1
-             WHERE id = $2
-             RETURNING *`,
-            [message.trim(), id]
-        );
-
-        res.json({
-            success: true,
-            message: 'Сообщение изменено',
-            updated_message: result.rows[0]
-        });
-
+        await pool.query(`UPDATE messages SET message = $1 WHERE id = $2`, [message.trim(), id]);
+        res.json({ success: true, message: 'Сообщение изменено' });
     } catch (err) {
         console.error('❌ Ошибка изменения сообщения:', err);
-        res.status(500).json({
-            error: err.message
-        });
+        res.status(500).json({ error: err.message });
     }
 });
 
