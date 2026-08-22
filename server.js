@@ -508,34 +508,26 @@ app.post('/api/like', async (req, res) => {
 });
 
 // ===== COMMENTS =====
-app.post('/api/comment', async (req, res) => {
-    const { user_id, post_id, comment } = req.body;
-
+app.get('/api/comments/:post_id', async (req, res) => {
+    const post_id = req.params.post_id;
     try {
-        const result = await pool.query(
-            `INSERT INTO comments (user_id, post_id, comment) VALUES ($1, $2, $3) RETURNING id`,
-            [user_id, post_id, comment]
-        );
+        const result = await pool.query(`
+            SELECT c.*, u.username, u.profile_pic
+            FROM comments c
+            JOIN users u ON c.user_id = u.id
+            WHERE c.post_id = $1
+            ORDER BY c.created_at DESC
+        `, [post_id]);
         
-        const userResult = await pool.query("SELECT username FROM users WHERE id = $1", [user_id]);
+        // Добавляем форматированную дату для каждого комментария
+        const commentsWithDate = result.rows.map(comment => ({
+            ...comment,
+            formatted_date: formatDate(comment.created_at)
+        }));
         
-        const postResult = await pool.query("SELECT user_id FROM posts WHERE id = $1", [post_id]);
-        if (postResult.rows.length > 0 && postResult.rows[0].user_id != user_id) {
-            await pool.query(
-                `INSERT INTO notifications (user_id, type, from_user_id, post_id, message) 
-                 VALUES ($1, $2, $3, $4, $5)`,
-                [postResult.rows[0].user_id, 'comment', user_id, post_id, `${userResult.rows[0].username} прокомментировал ваш пост: ${comment.substring(0, 30)}...`]
-            );
-        }
-        
-        res.json({
-            status: 'success',
-            username: userResult.rows[0].username,
-            comment: comment,
-            comment_id: result.rows[0].id
-        });
+        res.json(commentsWithDate || []);
     } catch (err) {
-        console.error('❌ Ошибка комментария:', err);
+        console.error('❌ Ошибка получения комментариев:', err);
         res.status(500).json({ error: err.message });
     }
 });

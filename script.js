@@ -35,28 +35,6 @@ function applyTheme() {
 
 // ==================== API ====================
 const API = {
-    async editMessage(id, sender_id, message) {
-    try {
-        const res = await fetch(`${API_URL}/message/${id}`, {
-            method: 'PUT',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                sender_id,
-                message
-            })
-        });
-
-        return await res.json();
-    } catch (error) {
-        console.error('Ошибка изменения сообщения:', error);
-        return {
-            success: false,
-            error: 'Network error'
-        };
-    }
-},
     async register(data) {
         try {
             const res = await fetch(`${API_URL}/register`, {
@@ -321,26 +299,26 @@ const API = {
         }
     },
 
-async updateUser(id, data) {
-    try {
-        const headers = { 'Content-Type': 'application/json' };
-        if (currentUser && currentUser.is_admin) {
-            headers['x-admin'] = 'true';
+    async updateUser(id, data) {
+        try {
+            const headers = { 'Content-Type': 'application/json' };
+            if (currentUser && currentUser.is_admin) {
+                headers['x-admin'] = 'true';
+            }
+            
+            const res = await fetch(`${API_URL}/user/${id}`, {
+                method: 'PUT',
+                headers: headers,
+                body: JSON.stringify(data)
+            });
+            const result = await res.json();
+            console.log('📥 updateUser ответ:', result);
+            return result;
+        } catch (error) {
+            console.error('❌ Ошибка updateUser:', error);
+            return { error: 'Network error' };
         }
-        
-        const res = await fetch(`${API_URL}/user/${id}`, {
-            method: 'PUT',
-            headers: headers,
-            body: JSON.stringify(data)
-        });
-        const result = await res.json();
-        console.log('📥 updateUser ответ:', result);
-        return result;
-    } catch (error) {
-        console.error('❌ Ошибка updateUser:', error);
-        return { error: 'Network error' };
-    }
-},
+    },
 
     async deleteAllPosts(admin_id) {
         try {
@@ -390,31 +368,26 @@ async updateUser(id, data) {
         }
     },
 
-    // ===== ДОБАВЬТЕ ЭТОТ МЕТОД =====
-
     async editMessage(id, sender_id, message) {
-    try {
-        const res = await fetch(`${API_URL}/message/${id}`, {
-            method: 'PUT',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                sender_id,
-                message
-            })
-        });
-
-        return await res.json();
-    } catch (error) {
-        return {
-            success: false,
-            error: 'Network error'
-        };
-    }
-},
-
-
+        try {
+            const res = await fetch(`${API_URL}/message/${id}`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    sender_id,
+                    message
+                })
+            });
+            return await res.json();
+        } catch (error) {
+            return {
+                success: false,
+                error: 'Network error'
+            };
+        }
+    },
 
     async deleteMessage(id) {
         try {
@@ -636,14 +609,19 @@ async function renderHome() {
 
             return `
                 <div class="comment" id="comment-${c.id}" data-owner-id="${c.user_id}">
-                    <a class="comment-username" onclick="renderProfile(${c.user_id})" style="font-weight:600;cursor:pointer;color:${isDarkMode ? '#0095f6' : '#262626'};text-decoration:none;">${c.username}</a>
-                    <span>${c.comment}</span>
-                    ${canDelete ? `
-                        <span style="margin-left:10px;display:inline-flex;gap:5px;">
-                            ${canEdit ? `<button onclick="editComment(${c.id}, '${escapedComment}')" style="background:none;border:none;font-size:12px;cursor:pointer;color:#0095f6;">✏️</button>` : ''}
-                            <button onclick="deleteComment(${c.id})" style="background:none;border:none;font-size:12px;cursor:pointer;color:#ed4956;">🗑️</button>
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <a class="comment-username" onclick="renderProfile(${c.user_id})" style="font-weight:600;cursor:pointer;color:${isDarkMode ? '#0095f6' : '#262626'};text-decoration:none;">${c.username}</a>
+                        <span>${c.comment}</span>
+                        <span style="font-size:11px; color:#8e8e8e; margin-left:auto;">
+                            ${c.formatted_date || 'Только что'}
                         </span>
-                    ` : ''}
+                        ${canDelete ? `
+                            <span style="display:flex; gap:5px; margin-left:4px;">
+                                ${canEdit ? `<button onclick="editComment(${c.id}, '${escapedComment}')" style="background:none;border:none;font-size:12px;cursor:pointer;color:#0095f6;">✏️</button>` : ''}
+                                <button onclick="deleteComment(${c.id})" style="background:none;border:none;font-size:12px;cursor:pointer;color:#ed4956;">🗑️</button>
+                            </span>
+                        ` : ''}
+                    </div>
                 </div>
             `;
         }).join('');
@@ -730,14 +708,19 @@ async function renderHome() {
                     const escapedNewComment = comment.replace(/'/g, "\\'").replace(/"/g, '&quot;');
 
                     newComment.innerHTML = `
-                        <a class="comment-username" onclick="renderProfile(${currentUser.id})" style="font-weight:600;cursor:pointer;color:${isDarkMode ? '#0095f6' : '#262626'};text-decoration:none;">${result.username}</a>
-                        <span>${result.comment}</span>
-                        ${(currentUser.is_admin || result.user_id === currentUser.id) ? `
-                            <span style="margin-left:10px;display:inline-flex;gap:5px;">
-                                ${currentUser.is_admin ? `<button onclick="editComment(${result.comment_id}, '${escapedNewComment}')" style="background:none;border:none;font-size:12px;cursor:pointer;color:#0095f6;">✏️</button>` : ''}
-                                <button onclick="deleteComment(${result.comment_id})" style="background:none;border:none;font-size:12px;cursor:pointer;color:#ed4956;">🗑️</button>
+                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                            <a class="comment-username" onclick="renderProfile(${currentUser.id})" style="font-weight:600;cursor:pointer;color:${isDarkMode ? '#0095f6' : '#262626'};text-decoration:none;">${result.username}</a>
+                            <span>${result.comment}</span>
+                            <span style="font-size:11px; color:#8e8e8e; margin-left:auto;">
+                                Только что
                             </span>
-                        ` : ''}
+                            ${(currentUser.is_admin || result.user_id === currentUser.id) ? `
+                                <span style="display:flex; gap:5px; margin-left:4px;">
+                                    ${currentUser.is_admin ? `<button onclick="editComment(${result.comment_id}, '${escapedNewComment}')" style="background:none;border:none;font-size:12px;cursor:pointer;color:#0095f6;">✏️</button>` : ''}
+                                    <button onclick="deleteComment(${result.comment_id})" style="background:none;border:none;font-size:12px;cursor:pointer;color:#ed4956;">🗑️</button>
+                                </span>
+                            ` : ''}
+                        </div>
                     `;
                     commentsSection.insertBefore(newComment, commentsSection.lastElementChild);
                     input.value = '';
@@ -938,14 +921,19 @@ window.editComment = function(commentId, currentComment) {
                     const escapedNewComment = newComment.replace(/'/g, "\\'").replace(/"/g, '&quot;');
 
                     commentElement.innerHTML = `
-                        <a class="comment-username" onclick="renderProfile(${userId})" style="font-weight:600;cursor:pointer;color:${isDarkMode ? '#0095f6' : '#262626'};text-decoration:none;">${username}</a>
-                        <span>${newComment}</span>
-                        ${(currentUser.is_admin || parseInt(userId) === currentUser.id) ? `
-                            <span style="margin-left:10px;display:inline-flex;gap:5px;">
-                                ${currentUser.is_admin ? `<button onclick="editComment(${commentId}, '${escapedNewComment}')" style="background:none;border:none;font-size:12px;cursor:pointer;color:#0095f6;">✏️</button>` : ''}
-                                <button onclick="deleteComment(${commentId})" style="background:none;border:none;font-size:12px;cursor:pointer;color:#ed4956;">🗑️</button>
+                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                            <a class="comment-username" onclick="renderProfile(${userId})" style="font-weight:600;cursor:pointer;color:${isDarkMode ? '#0095f6' : '#262626'};text-decoration:none;">${username}</a>
+                            <span>${newComment}</span>
+                            <span style="font-size:11px; color:#8e8e8e; margin-left:auto;">
+                                Только что
                             </span>
-                        ` : ''}
+                            ${(currentUser.is_admin || parseInt(userId) === currentUser.id) ? `
+                                <span style="display:flex; gap:5px; margin-left:4px;">
+                                    ${currentUser.is_admin ? `<button onclick="editComment(${commentId}, '${escapedNewComment}')" style="background:none;border:none;font-size:12px;cursor:pointer;color:#0095f6;">✏️</button>` : ''}
+                                    <button onclick="deleteComment(${commentId})" style="background:none;border:none;font-size:12px;cursor:pointer;color:#ed4956;">🗑️</button>
+                                </span>
+                            ` : ''}
+                        </div>
                     `;
                 }
             } else {
@@ -1239,8 +1227,14 @@ async function openPostModal(postId) {
 
             <div id="modal-comments-${post.id}" style="max-height:200px; overflow-y:auto; margin-bottom:10px; color:${isDarkMode ? '#ddd' : '#262626'};">
                 ${comments.map(c => `
-                    <div style="padding:5px 0; font-size:14px; display:flex; align-items:center; justify-content:space-between;">
-                        <span><strong style="cursor:pointer;" onclick="this.closest('.modal').remove();renderProfile(${c.user_id})">${c.username}</strong>: ${c.comment}</span>
+                    <div style="padding:5px 0; font-size:14px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px;">
+                        <div>
+                            <strong style="cursor:pointer;" onclick="this.closest('.modal').remove();renderProfile(${c.user_id})">${c.username}</strong>
+                            <span>${c.comment}</span>
+                            <span style="font-size:10px; color:#8e8e8e; margin-left:8px;">
+                                ${c.formatted_date || 'Только что'}
+                            </span>
+                        </div>
                         ${(isAdmin || c.user_id === currentUser.id) ? `
                             <span style="display:flex; gap:5px;">
                                 <button onclick="this.closest('.modal').remove();editComment(${c.id}, '${c.comment}')" style="background:none;border:none;font-size:14px;cursor:pointer;color:#0095f6;padding:4px 8px;border-radius:6px;">✏️</button>
@@ -1296,9 +1290,15 @@ async function openPostModal(postId) {
             if (result.status === 'success') {
                 const commentsContainer = document.getElementById('modal-comments-' + postId);
                 const newComment = document.createElement('div');
-                newComment.style.cssText = 'padding:5px 0; font-size:14px; display:flex; align-items:center; justify-content:space-between;';
+                newComment.style.cssText = 'padding:5px 0; font-size:14px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px;';
                 newComment.innerHTML = `
-                    <span><strong style="cursor:pointer;" onclick="this.closest('.modal').remove();renderProfile(${currentUser.id})">${result.username}</strong>: ${result.comment}</span>
+                    <div>
+                        <strong style="cursor:pointer;" onclick="this.closest('.modal').remove();renderProfile(${currentUser.id})">${result.username}</strong>
+                        <span>${result.comment}</span>
+                        <span style="font-size:10px; color:#8e8e8e; margin-left:8px;">
+                            Только что
+                        </span>
+                    </div>
                     ${currentUser.is_admin ? `
                         <span style="display:flex; gap:5px;">
                             <button onclick="this.closest('.modal').remove();editComment(${result.comment_id}, '${result.comment}')" style="background:none;border:none;font-size:14px;cursor:pointer;color:#0095f6;padding:4px 8px;border-radius:6px;">✏️</button>
@@ -1435,7 +1435,7 @@ async function renderNotifications() {
     applyTheme();
 }
 
-// ==================== СООБЩЕНИЯ (с удалением) ====================
+// ==================== СООБЩЕНИЯ ====================
 async function renderMessages() {
     if (!currentUser) {
         renderAuth();
@@ -1447,174 +1447,85 @@ async function renderMessages() {
     document.getElementById('app').innerHTML = `
         <nav class="navbar">
             <div class="nav-container">
-                <div class="nav-left">
-                    <h1>📸 Instagram</h1>
-                </div>
-
+                <div class="nav-left"><h1>📸 Instagram</h1></div>
                 <div class="nav-right">
-                    <button
-                        class="theme-toggle"
-                        onclick="toggleTheme()"
-                        style="background:none;border:none;font-size:22px;cursor:pointer;margin-right:10px;transition:all 0.3s;border-radius:50%;width:40px;height:40px;display:flex;align-items:center;justify-content:center;"
-                        onmouseover="this.style.background='rgba(0,0,0,0.05)';this.style.transform='scale(1.1)'"
-                        onmouseout="this.style.background='none';this.style.transform='scale(1)'"
-                    >
+                    <button class="theme-toggle" onclick="toggleTheme()" style="background:none; border:none; font-size:22px; cursor:pointer; margin-right:10px; transition:all 0.3s; border-radius:50%; width:40px; height:40px; display:flex; align-items:center; justify-content:center;" onmouseover="this.style.background='rgba(0,0,0,0.05)';this.style.transform='scale(1.1)'" onmouseout="this.style.background='none';this.style.transform='scale(1)'">
                         ${isDarkMode ? '☀️' : '🌙'}
                     </button>
-
-                    <button
-                        class="nav-link"
-                        onclick="navigateTo('home')"
-                        style="font-size:24px;transition:all 0.3s;border-radius:50%;width:40px;height:40px;display:flex;align-items:center;justify-content:center;"
-                        onmouseover="this.style.background='rgba(0,0,0,0.05)';this.style.transform='scale(1.1)'"
-                        onmouseout="this.style.background='none';this.style.transform='scale(1)'"
-                    >
-                        🏠
-                    </button>
+                    <button class="nav-link" onclick="navigateTo('home')" style="font-size:24px; transition:all 0.3s; border-radius:50%; width:40px; height:40px; display:flex; align-items:center; justify-content:center;" onmouseover="this.style.background='rgba(0,0,0,0.05)';this.style.transform='scale(1.1)'" onmouseout="this.style.background='none';this.style.transform='scale(1)'">🏠</button>
                 </div>
             </div>
         </nav>
-
         <div class="container">
             <div style="max-width:600px;margin:0 auto;">
-
-                <h2 style="color:${isDarkMode ? 'white' : '#262626'};">
-                    💬 Сообщения
-                </h2>
-
+                <h2 style="color:${isDarkMode ? 'white' : '#262626'};">💬 Сообщения</h2>
                 <div id="chatList">
-                    ${
-                        chats.length === 0
-                            ? `
-                                <div style="text-align:center;padding:60px 20px;color:#8e8e8e;">
-                                    <div style="font-size:48px;margin-bottom:20px;">💬</div>
-                                    <h3>Нет сообщений</h3>
-                                    <p>Найдите пользователя и напишите ему</p>
-                                </div>
-                            `
-                            : `
-                                ${chats.map(chat => `
-                                    <div
-                                        style="display:flex;align-items:center;gap:15px;padding:12px 15px;background:${isDarkMode ? '#2d2d2d' : 'white'};border:1px solid #dbdbdb;border-radius:12px;margin-bottom:8px;cursor:pointer;position:relative;"
-                                        onclick="openChat(${chat.chat_user_id})"
-                                    >
-
-                                        ${
-                                            chat.profile_pic
-                                                ? `
-                                                    <img
-                                                        src="${getImageUrl(chat.profile_pic)}"
-                                                        style="width:50px;height:50px;border-radius:50%;object-fit:cover;border:2px solid #0095f6;"
-                                                    >
-                                                `
-                                                : `<span style="font-size:32px;">👤</span>`
-                                        }
-
-                                        <div style="flex:1;">
-                                            <div style="font-weight:600;color:${isDarkMode ? 'white' : '#262626'};">
-                                                ${chat.username}
-                                            </div>
-
-                                            <div style="color:#8e8e8e;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px;">
-                                                ${chat.last_message || 'Напишите сообщение...'}
-                                            </div>
-                                        </div>
-
-                                        ${
-                                            chat.unread_count > 0
-                                                ? `
-                                                    <div style="background:#ed4956;color:white;border-radius:50%;padding:2px 8px;font-size:12px;min-width:20px;text-align:center;">
-                                                        ${chat.unread_count}
-                                                    </div>
-                                                `
-                                                : ''
-                                        }
-
+                    ${chats.length === 0 ? `
+                        <div style="text-align:center;padding:60px 20px;color:#8e8e8e;">
+                            <div style="font-size:48px;margin-bottom:20px;">💬</div>
+                            <h3>Нет сообщений</h3>
+                            <p>Найдите пользователя и напишите ему</p>
+                        </div>
+                    ` : `
+                        ${chats.map(chat => `
+                            <div style="display:flex;align-items:center;gap:15px;padding:12px 15px;background:${isDarkMode ? '#2d2d2d' : 'white'};border:1px solid #dbdbdb;border-radius:12px;margin-bottom:8px;cursor:pointer;position:relative;" onclick="openChat(${chat.chat_user_id})">
+                                ${chat.profile_pic ?
+                                    `<img src="${getImageUrl(chat.profile_pic)}" style="width:50px;height:50px;border-radius:50%;object-fit:cover;border:2px solid #0095f6;">` :
+                                    `<span style="font-size:32px;">👤</span>`
+                                }
+                                <div style="flex:1;">
+                                    <div style="font-weight:600; color:${isDarkMode ? 'white' : '#262626'};">${chat.username}</div>
+                                    <div style="color:#8e8e8e;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px;">
+                                        ${chat.last_message || 'Напишите сообщение...'}
                                     </div>
-                                `).join('')}
-                            `
-                    }
+                                </div>
+                                ${chat.unread_count > 0 ? `
+                                    <div style="background:#ed4956;color:white;border-radius:50%;padding:2px 8px;font-size:12px;min-width:20px;text-align:center;">
+                                        ${chat.unread_count}
+                                    </div>
+                                ` : ''}
+                            </div>
+                        `).join('')}
+                    `}
                 </div>
-
-                <div id="chatWindow" style="display:none;margin-top:20px;">
-
-                    <button
-                        onclick="closeChat()"
-                        style="background:none;border:none;color:#0095f6;font-weight:600;cursor:pointer;margin-bottom:10px;"
-                    >
+                <div id="chatWindow" style="display:none; margin-top:20px;">
+                    <button onclick="closeChat()" style="background:none; border:none; color:#0095f6; font-weight:600; cursor:pointer; margin-bottom:10px;">
                         ← Назад
                     </button>
-
-                    <div
-                        id="messagesContainer"
-                        style="max-height:400px;overflow-y:auto;padding:10px;background:${isDarkMode ? '#2d2d2d' : 'white'};border-radius:12px;border:1px solid #dbdbdb;"
-                    ></div>
-
-                    <form
-                        id="messageForm"
-                        style="display:flex;gap:10px;margin-top:10px;"
-                    >
-                        <input
-                            type="text"
-                            id="messageInput"
-                            placeholder="Напишите сообщение..."
-                            style="flex:1;padding:10px;border:1px solid #dbdbdb;border-radius:25px;outline:none;font-size:14px;background:${isDarkMode ? '#2d2d2d' : 'white'};color:${isDarkMode ? 'white' : '#262626'};"
-                        >
-
-                        <button
-                            type="submit"
-                            style="padding:10px 20px;background:#0095f6;color:white;border:none;border-radius:25px;font-weight:600;cursor:pointer;"
-                        >
-                            Отправить
-                        </button>
+                    <div id="messagesContainer" style="max-height:400px; overflow-y:auto; padding:10px; background:${isDarkMode ? '#2d2d2d' : 'white'}; border-radius:12px; border:1px solid #dbdbdb;"></div>
+                    <form id="messageForm" style="display:flex; gap:10px; margin-top:10px;">
+                        <input type="text" id="messageInput" placeholder="Напишите сообщение..." style="flex:1; padding:10px; border:1px solid #dbdbdb; border-radius:25px; outline:none; font-size:14px; background:${isDarkMode ? '#2d2d2d' : 'white'}; color:${isDarkMode ? 'white' : '#262626'};">
+                        <button type="submit" style="padding:10px 20px; background:#0095f6; color:white; border:none; border-radius:25px; font-weight:600; cursor:pointer;">Отправить</button>
                     </form>
-
                 </div>
             </div>
         </div>
-
         ${renderBottomNav('messages')}
     `;
-
     applyTheme();
 
-    // ==================== ОТКРЫТИЕ ЧАТА ====================
-
     window.openChat = async function(userId) {
-
-        // Запоминаем текущий чат
         window.currentChatUserId = userId;
-
         const user = await API.getUser(userId);
-
         if (!user) return;
 
         document.getElementById('chatList').style.display = 'none';
         document.getElementById('chatWindow').style.display = 'block';
 
         const container = document.getElementById('messagesContainer');
-
         container.innerHTML = `
-            <div
-                style="text-align:center;padding:10px;font-weight:600;border-bottom:1px solid #efefef;margin-bottom:10px;color:${isDarkMode ? 'white' : '#262626'};"
-            >
+            <div style="text-align:center;padding:10px;font-weight:600;border-bottom:1px solid #efefef;margin-bottom:10px; color:${isDarkMode ? 'white' : '#262626'};">
                 💬 ${user.username}
             </div>
-
             <div id="messagesList"></div>
         `;
 
         await loadMessages(userId);
 
-        // ==================== ОТПРАВКА СООБЩЕНИЯ ====================
-
         document.getElementById('messageForm').onsubmit = async function(e) {
-
             e.preventDefault();
-
             const input = document.getElementById('messageInput');
             const message = input.value.trim();
-
             if (!message) return;
 
             const result = await API.sendMessage({
@@ -1624,257 +1535,92 @@ async function renderMessages() {
             });
 
             if (result.success) {
-
                 input.value = '';
-
                 await loadMessages(userId);
-
-                const messagesContainer =
-                    document.getElementById('messagesContainer');
-
-                if (messagesContainer) {
-                    messagesContainer.scrollTop =
-                        messagesContainer.scrollHeight;
-                }
+                const container = document.getElementById('messagesContainer');
+                container.scrollTop = container.scrollHeight;
             }
         };
     };
 
-    // ==================== ЗАКРЫТИЕ ЧАТА ====================
-
     window.closeChat = function() {
-
         window.currentChatUserId = null;
-
         document.getElementById('chatList').style.display = 'block';
         document.getElementById('chatWindow').style.display = 'none';
-
         renderMessages();
     };
 
-    // ==================== ЗАГРУЗКА СООБЩЕНИЙ ====================
-
     window.loadMessages = async function(userId) {
-
-        // Запоминаем текущий чат
         window.currentChatUserId = userId;
-
-        const messages = await API.getMessages(
-            currentUser.id,
-            userId
-        );
-
-        const container =
-            document.getElementById('messagesList');
-
+        const messages = await API.getMessages(currentUser.id, userId);
+        const container = document.getElementById('messagesList');
         if (!container) return;
 
-        const otherUser =
-            await API.getUser(userId);
-
-        const currentUserInfo =
-            await API.getUser(currentUser.id);
+        const otherUser = await API.getUser(userId);
+        const currentUserInfo = await API.getUser(currentUser.id);
 
         container.innerHTML = messages.map(msg => {
-
-            const isOwnMessage =
-                Number(msg.sender_id) === Number(currentUser.id);
-
-            const senderName =
-                isOwnMessage
-                    ? currentUserInfo.username
-                    : otherUser.username;
-
+            const isOwnMessage = Number(msg.sender_id) === Number(currentUser.id);
+            const senderName = isOwnMessage ? currentUserInfo.username : otherUser.username;
             const messageId = msg.id;
 
             return `
-                <div
-                    style="
-                        display:flex;
-                        flex-direction:column;
-                        align-items:${isOwnMessage ? 'flex-end' : 'flex-start'};
-                        margin-bottom:12px;
-                        width:100%;
-                        position:relative;
-                    "
-                >
-
-                    <!-- ИМЯ + КНОПКИ -->
-
-                    <div
-                        style="
-                            font-size:11px;
-                            color:#8e8e8e;
-                            margin-bottom:2px;
-                            padding:0 10px;
-                            display:flex;
-                            align-items:center;
-                            gap:8px;
-                        "
-                    >
-
+                <div style="display:flex; flex-direction:column; align-items:${isOwnMessage ? 'flex-end' : 'flex-start'}; margin-bottom:12px; width:100%; position:relative;">
+                    <div style="font-size:11px; color:#8e8e8e; margin-bottom:2px; padding:0 10px; display:flex; align-items:center; gap:8px;">
                         ${isOwnMessage ? 'Вы' : senderName}
-
-                        ${
-                            isOwnMessage
-                                ? `
-                                    <button
-                                        onclick='editChatMessage(
-                                            ${messageId},
-                                            ${msg.sender_id},
-                                            ${JSON.stringify(msg.message)}
-                                        )'
-                                        style="
-                                            background:none;
-                                            border:none;
-                                            color:#0095f6;
-                                            cursor:pointer;
-                                            font-size:14px;
-                                            padding:0 4px;
-                                        "
-                                        title="Изменить сообщение"
-                                    >
-                                        ✏️
-                                    </button>
-
-                                    <button
-                                        onclick="deleteMessage(${messageId})"
-                                        style="
-                                            background:none;
-                                            border:none;
-                                            color:#ed4956;
-                                            cursor:pointer;
-                                            font-size:14px;
-                                            padding:0 4px;
-                                        "
-                                        title="Удалить сообщение"
-                                    >
-                                        🗑️
-                                    </button>
-                                `
-                                : ''
-                        }
-
+                        ${isOwnMessage ? `
+                            <button onclick='editChatMessage(${messageId}, ${msg.sender_id}, ${JSON.stringify(msg.message)})' style="background:none; border:none; color:#0095f6; cursor:pointer; font-size:14px; padding:0 4px;" title="Изменить сообщение">✏️</button>
+                            <button onclick="deleteMessage(${messageId})" style="background:none; border:none; color:#ed4956; cursor:pointer; font-size:14px; padding:0 4px;" title="Удалить сообщение">🗑️</button>
+                        ` : ''}
                     </div>
-
-                    <!-- СООБЩЕНИЕ -->
-
-                    <div
-                        style="
-                            max-width:75%;
-                            padding:10px 15px;
-                            border-radius:18px;
-                            background:${isOwnMessage
-                                ? '#0095f6'
-                                : (isDarkMode ? '#3d3d3d' : '#efefef')};
-                            color:${isOwnMessage
-                                ? 'white'
-                                : (isDarkMode ? 'white' : '#262626')};
-                            word-wrap:break-word;
-                            border-bottom-${isOwnMessage ? 'right' : 'left'}-radius:4px;
-                            position:relative;
-                        "
-                    >
-
+                    <div style="max-width:75%;padding:10px 15px;border-radius:18px;
+                                background:${isOwnMessage ? '#0095f6' : (isDarkMode ? '#3d3d3d' : '#efefef')};
+                                color:${isOwnMessage ? 'white' : (isDarkMode ? 'white' : '#262626')};
+                                word-wrap:break-word;
+                                border-bottom-${isOwnMessage ? 'right' : 'left'}-radius:4px;
+                                position:relative;">
                         ${msg.message}
-
-                        <div
-                            style="
-                                font-size:10px;
-                                color:${isOwnMessage
-                                    ? 'rgba(255,255,255,0.7)'
-                                    : '#8e8e8e'};
-                                margin-top:4px;
-                                text-align:${isOwnMessage ? 'right' : 'left'};
-                            "
-                        >
+                        <div style="font-size:10px;color:${isOwnMessage ? 'rgba(255,255,255,0.7)' : '#8e8e8e'};margin-top:4px;text-align:${isOwnMessage ? 'right' : 'left'};">
                             ${msg.formatted_date || 'Только что'}
                         </div>
-
                     </div>
-
                 </div>
             `;
-
         }).join('');
 
-        const messagesContainer =
-            document.getElementById('messagesContainer');
-
+        const messagesContainer = document.getElementById('messagesContainer');
         if (messagesContainer) {
-            messagesContainer.scrollTop =
-                messagesContainer.scrollHeight;
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
         }
     };
 
-    // ==================== РЕДАКТИРОВАНИЕ ====================
-
-    window.editChatMessage = async function(
-        messageId,
-        senderId,
-        oldMessage
-    ) {
-
-        const newMessage = prompt(
-            'Изменить сообщение:',
-            oldMessage
-        );
-
+    window.editChatMessage = async function(messageId, senderId, oldMessage) {
+        const newMessage = prompt('Изменить сообщение:', oldMessage);
         if (newMessage === null) return;
-
         const message = newMessage.trim();
-
         if (!message) {
             alert('Сообщение не может быть пустым');
             return;
         }
-
-        const result = await API.editMessage(
-            messageId,
-            senderId,
-            message
-        );
-
+        const result = await API.editMessage(messageId, senderId, message);
         if (!result.success) {
-            alert(
-                result.error ||
-                'Ошибка изменения сообщения'
-            );
+            alert(result.error || 'Ошибка изменения сообщения');
             return;
         }
-
-        await loadMessages(
-            window.currentChatUserId
-        );
+        await loadMessages(window.currentChatUserId);
     };
 
-    // ==================== УДАЛЕНИЕ ====================
-
     window.deleteMessage = async function(messageId) {
-
-        if (!confirm('Удалить это сообщение?')) {
-            return;
-        }
-
-        const result =
-            await API.deleteMessage(messageId);
-
+        if (!confirm('Удалить это сообщение?')) return;
+        const result = await API.deleteMessage(messageId);
         if (result.success) {
-
             if (window.currentChatUserId) {
-                await loadMessages(
-                    window.currentChatUserId
-                );
+                await loadMessages(window.currentChatUserId);
             } else {
                 renderMessages();
             }
-
         } else {
-
-            alert(
-                result.error ||
-                'Ошибка при удалении сообщения'
-            );
+            alert(result.error || 'Ошибка при удалении сообщения');
         }
     };
 }
@@ -1955,7 +1701,6 @@ async function renderAdmin() {
     `;
     applyTheme();
 
-    // Заполняем таблицу пользователей
     const usersTable = document.getElementById('usersTable');
     users.forEach(user => {
         let userPhoto = '';
@@ -1982,7 +1727,6 @@ async function renderAdmin() {
         usersTable.appendChild(row);
     });
 
-    // Заполняем посты
     const postsContainer = document.getElementById('adminPosts');
     if (posts.length === 0) {
         postsContainer.innerHTML = '<p style="color:#8e8e8e;text-align:center;padding:30px;">📭 Нет постов</p>';
@@ -2016,7 +1760,6 @@ async function renderAdmin() {
         });
     }
 
-    // Заполняем комментарии
     const commentsTable = document.getElementById('commentsTable');
     if (comments.length === 0) {
         commentsTable.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#8e8e8e;padding:30px;">💬 Нет комментариев</td></tr>';
