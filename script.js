@@ -218,6 +218,41 @@ const API = {
         }
     },
 
+    async getAdminList() {
+        try {
+            const res = await fetch(`${API_URL}/admin-list`);
+            return await res.json();
+        } catch (error) {
+            return [];
+        }
+    },
+
+    async makeAdmin(data) {
+        try {
+            const res = await fetch(`${API_URL}/make-admin`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            return await res.json();
+        } catch (error) {
+            return { error: 'Network error' };
+        }
+    },
+
+    async removeAdmin(data) {
+        try {
+            const res = await fetch(`${API_URL}/remove-admin`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            return await res.json();
+        } catch (error) {
+            return { error: 'Network error' };
+        }
+    },
+
     async getAllComments() {
         try {
             const res = await fetch(`${API_URL}/all-comments`);
@@ -1631,7 +1666,7 @@ async function renderMessages() {
     };
 }
 
-// ==================== АДМИНКА ====================
+// ==================== АДМИНКА (с управлением админами) ====================
 async function renderAdmin() {
     if (!currentUser || !currentUser.is_admin) {
         navigateTo('home');
@@ -1641,6 +1676,8 @@ async function renderAdmin() {
     const users = await API.getUsers();
     const posts = await API.getPosts();
     const comments = await API.getAllComments();
+    const admins = await API.getAdminList();
+    const isSuperAdmin = currentUser.is_super_admin === 1;
 
     document.getElementById('app').innerHTML = `
         <nav class="navbar">
@@ -1657,6 +1694,43 @@ async function renderAdmin() {
         </nav>
         <div class="container">
             <div class="admin-panel" style="background:${isDarkMode ? '#1a1a1a' : 'white'}; color:${isDarkMode ? 'white' : '#262626'};">
+                
+                ${isSuperAdmin ? `
+                    <h2>👑 Управление админами</h2>
+                    <div class="admin-section">
+                        <div style="overflow-x:auto; margin-bottom:15px;">
+                            <table class="admin-table">
+                                <thead><tr>
+                                    <th style="color:${isDarkMode ? '#aaa' : '#8e8e8e'};">ID</th>
+                                    <th style="color:${isDarkMode ? '#aaa' : '#8e8e8e'};">Username</th>
+                                    <th style="color:${isDarkMode ? '#aaa' : '#8e8e8e'};">Полное имя</th>
+                                    <th style="color:${isDarkMode ? '#aaa' : '#8e8e8e'};">Статус</th>
+                                    <th style="color:${isDarkMode ? '#aaa' : '#8e8e8e'};">Действия</th>
+                                </tr></thead>
+                                <tbody id="adminsTable"></tbody>
+                            </table>
+                        </div>
+                        <div>
+                            <h4 style="margin-bottom:10px;">Выдать права админа пользователю</h4>
+                            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                                <select id="userToMakeAdmin" style="padding:10px; border:2px solid ${isDarkMode ? '#444' : '#e9ecef'}; border-radius:10px; background:${isDarkMode ? '#2d2d2d' : 'white'}; color:${isDarkMode ? 'white' : '#262626'}; flex:1; min-width:200px;">
+                                    <option value="">Выберите пользователя...</option>
+                                    ${users.filter(u => u.is_admin === 0 && u.is_super_admin === 0).map(u => `
+                                        <option value="${u.id}">${u.username} (${u.full_name || ''})</option>
+                                    `).join('')}
+                                </select>
+                                <button onclick="makeAdmin()" style="padding:10px 20px; background:#0095f6; color:white; border:none; border-radius:10px; font-weight:600; cursor:pointer;">➕ Выдать права</button>
+                            </div>
+                        </div>
+                    </div>
+                ` : `
+                    <div style="background:${isDarkMode ? '#1a2a3a' : '#e3f2fd'}; padding:15px; border-radius:10px; margin-bottom:20px; border-left:4px solid #0095f6;">
+                        <p style="color:${isDarkMode ? '#90caf9' : '#0d47a1'}; margin:0;">
+                            👑 Вы обычный администратор. Для управления правами других администраторов обратитесь к супер-админу.
+                        </p>
+                    </div>
+                `}
+
                 <h2>👥 Пользователи</h2>
                 <div class="admin-section">
                     <div class="admin-action-buttons">
@@ -1707,6 +1781,30 @@ async function renderAdmin() {
     `;
     applyTheme();
 
+    // Заполняем таблицу админов (только для супер-админа)
+    if (isSuperAdmin) {
+        const adminsTable = document.getElementById('adminsTable');
+        if (adminsTable) {
+            admins.forEach(admin => {
+                const isSuper = admin.is_super_admin === 1;
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td style="color:${isDarkMode ? '#ddd' : '#262626'};">${admin.id}</td>
+                    <td style="color:${isDarkMode ? '#ddd' : '#262626'};">${admin.username} ${isSuper ? '👑' : ''}</td>
+                    <td style="color:${isDarkMode ? '#ddd' : '#262626'};">${admin.full_name}</td>
+                    <td style="color:${isDarkMode ? '#ddd' : '#262626'};">${isSuper ? '👑 Супер-админ' : '✅ Админ'}</td>
+                    <td>
+                        ${!isSuper ? `
+                            <button class="admin-btn delete" onclick="removeAdmin(${admin.id})">🚫 Забрать права</button>
+                        ` : '🔒 Нельзя изменить'}
+                    </td>
+                `;
+                adminsTable.appendChild(row);
+            });
+        }
+    }
+
+    // Заполняем таблицу пользователей
     const usersTable = document.getElementById('usersTable');
     users.forEach(user => {
         let userPhoto = '';
@@ -1715,6 +1813,8 @@ async function renderAdmin() {
         } else {
             userPhoto = `<span style="font-size:28px;">👤</span>`;
         }
+
+        if (user.is_super_admin === 1) return;
 
         const row = document.createElement('tr');
         row.innerHTML = `
@@ -1727,12 +1827,16 @@ async function renderAdmin() {
                 ${!user.is_admin ? `
                     <button class="admin-btn delete" onclick="deleteUser(${user.id})">🗑️ Удалить</button>
                     <button class="admin-btn edit" onclick="openEditUserModal(${user.id}, '${user.username}', '${user.full_name}', '${user.bio || ''}')">✏️ Ред.</button>
-                ` : '🔒 Админ'}
+                ` : `
+                    <button class="admin-btn delete" onclick="deleteUser(${user.id})">🗑️ Удалить</button>
+                    <button class="admin-btn edit" onclick="openEditUserModal(${user.id}, '${user.username}', '${user.full_name}', '${user.bio || ''}')">✏️ Ред.</button>
+                `}
             </td>
         `;
         usersTable.appendChild(row);
     });
 
+    // Заполняем посты
     const postsContainer = document.getElementById('adminPosts');
     if (posts.length === 0) {
         postsContainer.innerHTML = '<p style="color:#8e8e8e;text-align:center;padding:30px;">📭 Нет постов</p>';
@@ -1766,6 +1870,7 @@ async function renderAdmin() {
         });
     }
 
+    // Заполняем комментарии
     const commentsTable = document.getElementById('commentsTable');
     if (comments.length === 0) {
         commentsTable.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#8e8e8e;padding:30px;">💬 Нет комментариев</td></tr>';
@@ -1786,6 +1891,48 @@ async function renderAdmin() {
         });
     }
 }
+
+// ==================== ФУНКЦИИ УПРАВЛЕНИЯ АДМИНАМИ ====================
+
+window.makeAdmin = async function() {
+    const select = document.getElementById('userToMakeAdmin');
+    const userId = select.value;
+    
+    if (!userId) {
+        alert('Выберите пользователя!');
+        return;
+    }
+    
+    if (!confirm('Выдать права администратора этому пользователю?')) return;
+    
+    const result = await API.makeAdmin({
+        user_id: userId,
+        admin_id: currentUser.id
+    });
+    
+    if (result.success) {
+        alert('✅ Права админа выданы!');
+        renderAdmin();
+    } else {
+        alert('❌ Ошибка: ' + (result.error || 'Неизвестная ошибка'));
+    }
+};
+
+window.removeAdmin = async function(userId) {
+    if (!confirm('Забрать права администратора у этого пользователя?')) return;
+    
+    const result = await API.removeAdmin({
+        user_id: userId,
+        admin_id: currentUser.id
+    });
+    
+    if (result.success) {
+        alert('✅ Права админа забраны!');
+        renderAdmin();
+    } else {
+        alert('❌ Ошибка: ' + (result.error || 'Неизвестная ошибка'));
+    }
+};
 
 // ==================== РЕДАКТИРОВАНИЕ ПОЛЬЗОВАТЕЛЯ АДМИНОМ ====================
 window.openEditUserModal = function(userId, username, fullName, bio) {

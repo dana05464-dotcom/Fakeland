@@ -139,6 +139,7 @@ async function initDatabase() {
                 bio TEXT,
                 profile_pic TEXT,
                 is_admin INTEGER DEFAULT 0,
+                is_super_admin INTEGER DEFAULT 0,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         `);
@@ -219,13 +220,26 @@ async function initDatabase() {
             )
         `);
 
-        const adminCheck = await client.query("SELECT * FROM users WHERE username = 'admin'");
+        // Создаем супер-админа
+        const superAdminCheck = await client.query("SELECT * FROM users WHERE username = 'super_admin'");
+        if (superAdminCheck.rows.length === 0) {
+            const hashedPassword = bcrypt.hashSync('12345678M', 10);
+            await client.query(
+                `INSERT INTO users (username, password, full_name, is_admin, is_super_admin) 
+                 VALUES ($1, $2, $3, $4, $5)`,
+                ['super_admin', hashedPassword, 'Super Administrator', 1, 1]
+            );
+            console.log('✅ Супер-админ создан: super_admin / 12345678M');
+        }
+
+        // Создаем обычного админа
+        const adminCheck = await client.query("SELECT * FROM users WHERE username = 'admin' AND is_super_admin = 0");
         if (adminCheck.rows.length === 0) {
             const hashedPassword = bcrypt.hashSync('admin123', 10);
             await client.query(
-                `INSERT INTO users (username, password, full_name, is_admin) 
-                 VALUES ($1, $2, $3, $4)`,
-                ['admin', hashedPassword, 'Administrator', 1]
+                `INSERT INTO users (username, password, full_name, is_admin, is_super_admin) 
+                 VALUES ($1, $2, $3, $4, $5)`,
+                ['admin', hashedPassword, 'Administrator', 1, 0]
             );
             console.log('✅ Админ создан: admin / admin123');
         }
@@ -291,7 +305,8 @@ app.post('/api/login', async (req, res) => {
                 full_name: user.full_name,
                 bio: user.bio || '',
                 profile_pic: user.profile_pic || '',
-                is_admin: user.is_admin || 0
+                is_admin: user.is_admin || 0,
+                is_super_admin: user.is_super_admin || 0
             }
         });
     } catch (err) {
@@ -634,7 +649,7 @@ app.get('/api/user/:id', async (req, res) => {
     const id = req.params.id;
     try {
         const userResult = await pool.query(`
-            SELECT id, username, full_name, bio, profile_pic, is_admin, created_at
+            SELECT id, username, full_name, bio, profile_pic, is_admin, is_super_admin, created_at
             FROM users WHERE id = $1
         `, [id]);
         
@@ -711,6 +726,102 @@ app.delete('/api/user/:id', async (req, res) => {
         res.json({ success: true, message: 'Пользователь удален' });
     } catch (err) {
         console.error('❌ Ошибка удаления пользователя:', err);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// ===== ADMIN RIGHTS MANAGEMENT =====
+
+// Получить всех админов
+app.get('/api/admin-list', async (req, res) => {
+    try {
+        const result = await pool.query(`
+            SELECT id, username, full_name, is_admin, is_super_admin, created_at 
+            FROM users 
+            WHERE is_admin = 1
+            ORDER BY is_super_admin DESC, created_at ASC
+        `);
+        res.json(result.rows || []);
+    } catch (err) {
+        console.error('❌ Ошибка получения списка админов:', err);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// Дать права админа (только супер-админ)
+app.post('/api/make-admin', async (req, res) => {
+    const { user_id, admin_id } = req.body;
+    
+    try {
+        const adminCheck = await pool.query(
+            "SELECT is_super_admin FROM users WHERE id = $1",
+            [admin_id]
+        );
+        
+        if (adminCheck.rows.length === 0 || adminCheck.rows[0].is_super_admin !== 1) {
+            return res.status(403).json({ error: 'Только супер-админ может выдавать права' });
+        }
+        
+        const userCheck = await pool.query(
+            "SELECT id, is_admin FROM users WHERE id = $1",
+            [user_id]
+        );
+        
+        if (userCheck.rows.length === 0) {
+            return res.status(404).json({ error: 'Пользователь не найден' });
+        }
+        
+        if (userCheck.rows[0].is_admin === 1) {
+            return res.status(400).json({ error: 'Пользователь уже является админом' });
+        }
+        
+        await pool.query(
+            "UPDATE users SET is_admin = 1 WHERE id = $1",
+            [user_id]
+        );
+        
+        res.json({ success: true, message: 'Права админа выданы' });
+    } catch (err) {
+        console.error('❌ Ошибка выдачи прав админа:', err);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// Забрать права админа (только супер-админ)
+app.post('/api/remove-admin', async (req, res) => {
+    const { user_id, admin_id } = req.body;
+    
+    try {
+        const adminCheck = await pool.query(
+            "SELECT is_super_admin FROM users WHERE id = $1",
+            [admin_id]
+        );
+        
+        if (adminCheck.rows.length === 0 || adminCheck.rows[0].is_super_admin !== 1) {
+            return res.status(403).json({ error: 'Только супер-админ может забирать права' });
+        }
+        
+        const userCheck = await pool.query(
+            "SELECT is_super_admin FROM users WHERE id = $1",
+            [user_id]
+        );
+        
+        if (userCheck.rows.length === 0) {
+            return res.status(404).json({ error: 'Пользователь не найден' });
+        }
+        
+        if (userCheck.rows[0].is_super_admin === 1) {
+            return res.status(400).json({ error: 'Нельзя забрать права у супер-админа' });
+        }
+        
+        await pool.query(
+            "UPDATE users SET is_admin = 0 WHERE id = $1",
+            [user_id]
+        );
+        
+        res.json({ success: true, message: 'Права админа забраны' });
+    } catch (err) {
+        console.error('❌ Ошибка забирания прав админа:', err);
         res.status(500).json({ error: err.message });
     }
 });
@@ -850,7 +961,7 @@ app.get('/api/search', async (req, res) => {
 // ===== USERS (admin) =====
 app.get('/api/users', async (req, res) => {
     try {
-        const result = await pool.query("SELECT id, username, full_name, profile_pic, is_admin, created_at FROM users");
+        const result = await pool.query("SELECT id, username, full_name, profile_pic, is_admin, is_super_admin, created_at FROM users");
         res.json(result.rows || []);
     } catch (err) {
         console.error('❌ Ошибка получения пользователей:', err);
@@ -985,6 +1096,7 @@ initDatabase().then(() => {
         console.log('✅ СЕРВЕР ЗАПУЩЕН!');
         console.log('='.repeat(60));
         console.log(`📸 Instagram Clone: http://localhost:${PORT}`);
+        console.log(`👤 Супер-админ: super_admin / 12345678M`);
         console.log(`👤 Админ: admin / admin123`);
         console.log(`📁 База данных: PostgreSQL (${process.env.DATABASE_URL ? 'Render' : 'Local'})`);
         console.log('='.repeat(60) + '\n');
