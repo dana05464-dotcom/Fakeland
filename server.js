@@ -143,7 +143,10 @@ async function initDatabase() {
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         `);
-
+await client.query(`
+    ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS is_super_admin INTEGER DEFAULT 0
+`);
         await client.query(`
             CREATE TABLE IF NOT EXISTS posts (
                 id SERIAL PRIMARY KEY,
