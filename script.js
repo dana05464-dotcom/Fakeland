@@ -532,25 +532,35 @@ function renderBottomNav(activePage) {
     const navItems = [
         { id: 'home', icon: '🏠', label: 'Главная' },
         { id: 'search', icon: '🔍', label: 'Поиск' },
-        { id: 'create', icon: '➕', label: 'Создать' },
+        { id: 'create', icon: '＋', label: 'Создать', special: true },
         { id: 'messages', icon: '💬', label: 'Сообщения' },
         { id: 'notifications', icon: '🔔', label: 'Уведомления' },
         { id: 'profile', icon: '👤', label: 'Профиль' }
     ];
 
     if (currentUser.is_admin) {
-        navItems.push({ id: 'admin', icon: '⚙️', label: 'Админ' });
+        navItems.push({
+            id: 'admin',
+            icon: '⚙️',
+            label: 'Админ',
+            admin: true
+        });
     }
 
     return `
         <div class="bottom-nav">
-            ${navItems.map(item => `
-                <button class="nav-item ${activePage === item.id ? 'active' : ''}" 
-                        onclick="navigateTo('${item.id}')">
-                    <span class="icon">${item.icon}</span>
-                    <span class="label">${item.label}</span>
-                </button>
-            `).join('')}
+            <div class="bottom-nav-inner">
+                ${navItems.map(item => `
+                    <button
+                        class="nav-item ${activePage === item.id ? 'active' : ''} ${item.special ? 'create-item' : ''} ${item.admin ? 'admin-item' : ''}"
+                        onclick="navigateTo('${item.id}')"
+                        title="${item.label}"
+                    >
+                        <span class="nav-icon">${item.icon}</span>
+                        <span class="nav-label">${item.label}</span>
+                    </button>
+                `).join('')}
+            </div>
         </div>
     `;
 }

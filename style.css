@@ -2128,3 +2128,297 @@ body.dark-mode .nav-right .theme-toggle:hover {
 body.dark-mode .nav-right .logout-btn:hover {
     background: rgba(255, 107, 107, 0.1);
 }
+/* =========================================
+   MODERN BOTTOM NAVIGATION
+   ========================================= */
+
+.bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 18px;
+
+    display: flex;
+    justify-content: center;
+
+    z-index: 9999;
+
+    pointer-events: none;
+}
+
+.bottom-nav-inner {
+    pointer-events: auto;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    gap: 6px;
+
+    padding: 8px;
+
+    max-width: calc(100vw - 30px);
+
+    background: rgba(25, 25, 28, 0.82);
+
+    border: 1px solid rgba(255, 255, 255, 0.10);
+
+    border-radius: 24px;
+
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+
+    box-shadow:
+        0 12px 40px rgba(0, 0, 0, 0.35),
+        0 2px 10px rgba(0, 0, 0, 0.2);
+}
+
+.nav-item {
+    position: relative;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+
+    gap: 3px;
+
+    min-width: 72px;
+    height: 58px;
+
+    padding: 7px 10px;
+
+    border: none;
+    border-radius: 17px;
+
+    background: transparent;
+
+    color: #999;
+
+    cursor: pointer;
+
+    transition:
+        transform 0.2s ease,
+        background 0.25s ease,
+        color 0.25s ease,
+        box-shadow 0.25s ease;
+}
+
+.nav-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 28px;
+    height: 28px;
+
+    font-size: 22px;
+    line-height: 1;
+
+    transition:
+        transform 0.25s ease,
+        filter 0.25s ease;
+}
+
+.nav-label {
+    font-size: 10px;
+    font-weight: 600;
+
+    white-space: nowrap;
+
+    opacity: 0.8;
+
+    transition:
+        opacity 0.25s ease,
+        transform 0.25s ease;
+}
+
+/* Hover */
+
+.nav-item:hover {
+    color: #fff;
+
+    background: rgba(255, 255, 255, 0.08);
+
+    transform: translateY(-3px);
+}
+
+.nav-item:hover .nav-icon {
+    transform: scale(1.12);
+}
+
+.nav-item:hover .nav-label {
+    opacity: 1;
+}
+
+/* Active */
+
+.nav-item.active {
+    color: #fff;
+
+    background: linear-gradient(
+        135deg,
+        rgba(99, 102, 241, 0.95),
+        rgba(139, 92, 246, 0.95)
+    );
+
+    box-shadow:
+        0 6px 18px rgba(99, 102, 241, 0.35);
+}
+
+.nav-item.active .nav-icon {
+    transform: scale(1.08);
+}
+
+.nav-item.active .nav-label {
+    opacity: 1;
+}
+
+/* Create button */
+
+.nav-item.create-item {
+    background: rgba(255, 255, 255, 0.08);
+
+    color: #fff;
+}
+
+.nav-item.create-item .nav-icon {
+    width: 30px;
+    height: 30px;
+
+    border-radius: 10px;
+
+    background: linear-gradient(
+        135deg,
+        #6366f1,
+        #a855f7
+    );
+
+    font-size: 25px;
+
+    box-shadow:
+        0 4px 12px rgba(99, 102, 241, 0.35);
+}
+
+.nav-item.create-item:hover {
+    background: rgba(255, 255, 255, 0.13);
+
+    transform: translateY(-4px);
+}
+
+/* Admin */
+
+.nav-item.admin-item {
+    color: #c4b5fd;
+}
+
+.nav-item.admin-item.active {
+    background: linear-gradient(
+        135deg,
+        #7c3aed,
+        #a855f7
+    );
+}
+
+/* Click animation */
+
+.nav-item:active {
+    transform: scale(0.94);
+}
+
+
+/* =========================================
+   LIGHT THEME
+   ========================================= */
+
+body:not(.dark-mode) .bottom-nav-inner {
+    background: rgba(255, 255, 255, 0.88);
+
+    border: 1px solid rgba(0, 0, 0, 0.08);
+
+    box-shadow:
+        0 12px 40px rgba(0, 0, 0, 0.14),
+        0 2px 10px rgba(0, 0, 0, 0.08);
+}
+
+body:not(.dark-mode) .nav-item {
+    color: #777;
+}
+
+body:not(.dark-mode) .nav-item:hover {
+    color: #222;
+
+    background: rgba(0, 0, 0, 0.05);
+}
+
+body:not(.dark-mode) .nav-item.active {
+    color: #fff;
+}
+
+
+/* =========================================
+   MOBILE
+   ========================================= */
+
+@media (max-width: 700px) {
+
+    .bottom-nav {
+        bottom: 10px;
+    }
+
+    .bottom-nav-inner {
+        width: calc(100vw - 18px);
+
+        gap: 2px;
+
+        padding: 6px;
+
+        border-radius: 20px;
+    }
+
+    .nav-item {
+        flex: 1;
+
+        min-width: 0;
+
+        height: 55px;
+
+        padding: 6px 4px;
+
+        border-radius: 15px;
+    }
+
+    .nav-icon {
+        font-size: 20px;
+    }
+
+    .nav-label {
+        font-size: 9px;
+    }
+}
+
+
+/* =========================================
+   VERY SMALL SCREENS
+   ========================================= */
+
+@media (max-width: 430px) {
+
+    .bottom-nav-inner {
+        gap: 1px;
+        padding: 5px;
+    }
+
+    .nav-item {
+        height: 52px;
+        border-radius: 14px;
+    }
+
+    .nav-icon {
+        font-size: 19px;
+    }
+
+    .nav-label {
+        font-size: 8px;
+    }
+}
