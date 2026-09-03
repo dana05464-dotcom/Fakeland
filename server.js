@@ -650,6 +650,16 @@ app.get('/api/is-following', async (req, res) => {
 // ===== USER =====
 app.get('/api/user/:id', async (req, res) => {
     const id = req.params.id;
+
+    // Запрещаем кэшировать данные пользователя
+    res.set(
+        'Cache-Control',
+        'no-store, no-cache, must-revalidate, proxy-revalidate'
+    );
+
+    res.set('Pragma', 'no-cache');
+    res.set('Expires', '0');
+
     try {
         const userResult = await pool.query(`
             SELECT id, username, full_name, bio, profile_pic, is_admin, is_super_admin, created_at

@@ -192,13 +192,16 @@ const API = {
     },
 
     async getUser(id) {
-        try {
-            const res = await fetch(`${API_URL}/user/${id}`);
-            return await res.json();
-        } catch (error) {
-            return null;
-        }
-    },
+    try {
+        const res = await fetch(`${API_URL}/user/${id}`, {
+            cache: 'no-store'
+        });
+        return await res.json();
+    } catch (error) {
+        console.error('❌ Ошибка получения пользователя:', error);
+        return null;
+    }
+},
 
     async search(query) {
         try {
@@ -430,7 +433,98 @@ const API = {
         }
     }
 };
+// ==================== СИНХРОНИЗАЦИЯ ПРАВ ====================
 
+let permissionSyncTimer = null;
+let permissionSyncRunning = false;
+
+async function syncCurrentUserPermissions() {
+    if (!currentUser || permissionSyncRunning) return;
+
+    permissionSyncRunning = true;
+
+    try {
+        const freshUser = await API.getUser(currentUser.id);
+
+        if (!freshUser || freshUser.error) return;
+
+        const oldAdmin = Number(currentUser.is_admin) || 0;
+        const oldSuperAdmin = Number(currentUser.is_super_admin) || 0;
+
+        const newAdmin = Number(freshUser.is_admin) || 0;
+        const newSuperAdmin = Number(freshUser.is_super_admin) || 0;
+
+        // Если права изменились
+        if (
+            oldAdmin !== newAdmin ||
+            oldSuperAdmin !== newSuperAdmin
+        ) {
+            currentUser = {
+                ...currentUser,
+                username: freshUser.username,
+                full_name: freshUser.full_name,
+                bio: freshUser.bio || '',
+                profile_pic: freshUser.profile_pic || '',
+                is_admin: newAdmin,
+                is_super_admin: newSuperAdmin
+            };
+
+            // Обновляем сохранённого пользователя
+            localStorage.setItem(
+                'instagram_user',
+                JSON.stringify(currentUser)
+            );
+
+            console.log(
+                `🔄 Права обновлены: admin=${newAdmin}, superAdmin=${newSuperAdmin}`
+            );
+
+            // Если админку забрали
+            if (!newAdmin && currentPage === 'admin') {
+                navigateTo('home');
+            } else {
+                // Обновляем текущую страницу
+                navigateTo(currentPage);
+            }
+        }
+
+    } catch (error) {
+        console.error(
+            '❌ Ошибка синхронизации прав:',
+            error
+        );
+    } finally {
+        permissionSyncRunning = false;
+    }
+}
+
+
+function startPermissionSync() {
+
+    if (permissionSyncTimer) {
+        clearInterval(permissionSyncTimer);
+    }
+
+    if (!currentUser) return;
+
+    // Проверяем права каждые 3 секунды
+    permissionSyncTimer = setInterval(
+        syncCurrentUserPermissions,
+        3000
+    );
+
+    syncCurrentUserPermissions();
+}
+
+
+function stopPermissionSync() {
+
+    if (permissionSyncTimer) {
+        clearInterval(permissionSyncTimer);
+
+        permissionSyncTimer = null;
+    }
+}
 // ==================== НАВИГАЦИЯ ====================
 function renderBottomNav(activePage) {
     if (!currentUser) return '';
@@ -515,11 +609,18 @@ function renderAuth() {
 
         const result = await API.login({ username, password });
 
-        if (result.success) {
-            currentUser = result.user;
-            localStorage.setItem('instagram_user', JSON.stringify(currentUser));
-            renderHome();
-        } else {
+if (result.success) {
+    currentUser = result.user;
+
+    localStorage.setItem(
+        'instagram_user',
+        JSON.stringify(currentUser)
+    );
+
+    startPermissionSync();
+
+    renderHome();
+} else {
             showError(result.error || 'Неверные данные');
         }
     });
@@ -2103,17 +2204,26 @@ window.closeModal = function() {
 // ==================== ВЫХОД ====================
 function logout() {
     if (confirm('Вы уверены, что хотите выйти?')) {
+
+        stopPermissionSync();
+
         currentUser = null;
+
         localStorage.removeItem('instagram_user');
+
         renderAuth();
     }
 }
 
 // ==================== ЗАПУСК ====================
 const savedUser = localStorage.getItem('instagram_user');
+
 if (savedUser) {
     try {
         currentUser = JSON.parse(savedUser);
+
+        startPermissionSync();
+
         renderHome();
     } catch {
         renderAuth();
