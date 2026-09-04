@@ -2422,3 +2422,21 @@ body:not(.dark-mode) .nav-item.active {
         font-size: 8px;
     }
 }
+.nav-icon-img {
+    width: 34px;
+    height: 34px;
+    object-fit: contain;
+    display: block;
+
+    transition:
+        transform 0.25s ease,
+        filter 0.25s ease;
+}
+
+.nav-item:hover .nav-icon-img {
+    transform: scale(1.12) translateY(-2px);
+}
+
+.nav-item.active .nav-icon-img {
+    transform: scale(1.08);
+}
