@@ -532,33 +532,33 @@ function renderBottomNav(activePage) {
 const navItems = [
     {
         id: 'home',
-        icon: '<img src="/icons/home.png" class="nav-icon-img">',
+        icon: '<img src="./icons/home.png" class="nav-icon-img">',
         label: 'Главная'
     },
     {
         id: 'search',
-        icon: '<img src="/icons/search.png" class="nav-icon-img">',
+        icon: '<img src="./icons/search.png" class="nav-icon-img">',
         label: 'Поиск'
     },
     {
         id: 'create',
-        icon: '<img src="/icons/create.png" class="nav-icon-img">',
+        icon: '<img src="./icons/create.png" class="nav-icon-img">',
         label: 'Создать',
         special: true
     },
     {
         id: 'messages',
-        icon: '<img src="/icons/messages.png" class="nav-icon-img">',
+        icon: '<img src="./icons/message.png" class="nav-icon-img">',
         label: 'Сообщения'
     },
     {
         id: 'notifications',
-        icon: '<img src="/icons/notifications.png" class="nav-icon-img">',
+        icon: '<img src="./icons/notification.png" class="nav-icon-img">',
         label: 'Уведомления'
     },
     {
         id: 'profile',
-        icon: '<img src="/icons/profile.png" class="nav-icon-img">',
+        icon: '<img src="./icons/profile.png" class="nav-icon-img">',
         label: 'Профиль'
     }
 ];
@@ -566,7 +566,7 @@ const navItems = [
 if (currentUser.is_admin) {
     navItems.push({
         id: 'admin',
-        icon: '<img src="/icons/admin.png" class="nav-icon-img">',
+        icon: '<img src="./icons/admin.png" class="nav-icon-img">',
         label: 'Админ',
         admin: true
     });
